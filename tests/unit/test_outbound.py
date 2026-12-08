@@ -6,6 +6,7 @@
     window only with the contact's consent; never twice for the same idempotency key, never past the limits, and
     never to a contact of somebody else.
 """
+import asyncio
 import json
 import logging
 import pathlib
@@ -274,22 +275,47 @@ def test_a_send_needs_its_idempotency_key(http, caller, repo, bot, ana, bifrost,
     assert (response.status_code, response.json()["message"].split(":")[0]) == (422, "IDEMPOTENCY_KEY")
 
 
+class AtOneMoment(send_limits.SendLimits):
+    """
+        Counts every send at the same moment, half a minute into the minute. The counters go by the minute and the
+        day of the clock: sends that cross into the next minute (or day) start counting again, and the test would
+        pass or fail by the hour the CI runs it (it failed on 2026-11-20, at 22:04:59.991, 22:05:00.008 and
+        22:05:00.024).
+    """
+    MOMENT = datetime(2026, 11, 20, 22, 4, 30, tzinfo=timezone.utc)
+
+    async def take(self, client_id, bot_id, now=None, **limits):
+        return await super().take(client_id, bot_id, self.MOMENT, **limits)
+
+
 def test_past_the_limit_of_a_chatbot_a_minute_it_is_turned_away(http, caller, repo, bot, ana, bifrost, monkeypatch):
-    monkeypatch.setattr(outbound, "LIMITS", send_limits.SendLimits(per_bot_a_minute=2))
+    monkeypatch.setattr(outbound, "LIMITS", AtOneMoment(per_bot_a_minute=2))
     wrote(repo, ana, hours_ago=1)
 
     answers = [send(http, caller, bot, ana, TEXT) for _ in range(3)]
 
     assert [answer.status_code for answer in answers] == [202, 202, 429]
-    assert 0 < int(answers[-1].headers["retry-after"]) <= 60
+    assert answers[-1].headers["retry-after"] == "30"
     assert len(bifrost.kept) == 2
 
 
 def test_past_the_limit_of_a_client_a_day_it_is_turned_away(http, caller, repo, bot, ana, bifrost, monkeypatch):
-    monkeypatch.setattr(outbound, "LIMITS", send_limits.SendLimits(per_client_a_day=1))
+    monkeypatch.setattr(outbound, "LIMITS", AtOneMoment(per_client_a_day=1))
     wrote(repo, ana, hours_ago=1)
 
     assert [send(http, caller, bot, ana, TEXT).status_code for _ in range(2)] == [202, 429]
+
+
+def test_the_count_of_a_chatbot_starts_again_with_the_next_minute():
+    # The minute is the one of the clock, not the last 60 s: at the turn a chatbot may send its limit twice.
+    limits, client, chatbot = send_limits.SendLimits(per_bot_a_minute=2), uuid4(), uuid4()
+    turn = datetime(2026, 11, 20, 22, 5, tzinfo=timezone.utc)
+    moments = [turn - timedelta(milliseconds=9), turn + timedelta(milliseconds=8), turn + timedelta(milliseconds=24),
+               turn + timedelta(milliseconds=40)]
+
+    refused = [asyncio.run(limits.take(client, chatbot, moment)) for moment in moments]
+
+    assert [refusal is not None for refusal in refused] == [False, False, False, True]
 
 
 def test_a_bus_that_does_not_take_it_leaves_the_key_free_to_send_again(http, caller, repo, bot, ana, bifrost):
