@@ -27,6 +27,9 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
   mucho, porque la API los valida sin consultar la base (ADR-0025). Lo decían mal la descripción de
   `DELETE /clients/{client_id}/keys/{kid}`, y con ella el contrato OpenAPI, y la baja de un cliente en
   `exportar-y-borrar.md`.
+- **Las pruebas de los límites de envío dependían de la hora del CI:** los contadores van por el minuto y el día del
+  reloj, y tres envíos a caballo entre dos minutos no llegaban al límite (falló el 2026-11-20 en el #233). Ahora
+  cuentan a una hora fija, y una prueba nueva deja escrito que en el cambio de minuto la cuenta empieza de cero.
 
 ## [0.22.0] - 2026-11-16
 
