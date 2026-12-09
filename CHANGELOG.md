@@ -38,6 +38,12 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
 - **Las pruebas de los límites de envío dependían de la hora del CI:** los contadores van por el minuto y el día del
   reloj, y tres envíos a caballo entre dos minutos no llegaban al límite (falló el 2026-11-20 en el #233). Ahora
   cuentan a una hora fija, y una prueba nueva deja escrito que en el cambio de minuto la cuenta empieza de cero.
+- **Los informes de Trivy no llegaban a la pestaña Security** (HIG-257; `seguridad.yml`). Desde el 2026-11-05, el
+  paso «Informe de la imagen» escribía el SARIF en el repositorio montado de solo lectura. Trivy fallaba, un
+  `|| true` lo callaba y la subida se saltaba porque no había fichero. El umbral que bloquea sí funcionaba, porque no
+  escribe nada. Ahora el SARIF sale a `informe/`, montado con escritura, y un fallo del informe rompe el job. Una
+  prueba nueva comprueba que ningún Trivy de los workflows escribe en un montaje de solo lectura ni se calla con
+  `|| true`, y que la subida lee el fichero que escribe el informe.
 
 ### Seguridad
 - **Las dependencias de la documentación pública, sin avisos** (HIG-255). Dos transitivas de Redoc se fijan con
