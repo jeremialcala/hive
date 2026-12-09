@@ -7,6 +7,8 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-09
+
 ### Añadido
 - **La fase 06 de monitoreo, para el Gate 5** (HIG-140, punto 4; `docs/06-monitoring/`):
   - **SLI y SLO:** hive-api y hive-webhook disponibles el 99,5 % en 30 días y el 99 % de las respuestas en menos de
@@ -20,8 +22,8 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
     aviso de brechas a los clientes (art. 33.2). Este último era un entregable pendiente de la clasificación de
     datos.
   - **El feedback loop:** cómo vuelve lo aprendido a las fases anteriores, con lo que ya volvió y lo pendiente.
-  - **El Gate 5,** con cuatro de cinco ítems cumplidos: el SLO se mide en producción desde Yggdrasil 0.5.29. Falta
-    el simulacro.
+  - **El Gate 5:** el SLO se mide en producción desde Yggdrasil 0.5.29, y con el simulacro de la entrada siguiente
+    se cumplen sus cinco ítems.
 - **El simulacro de clave robada, que cumple el último ítem del Gate 5** (HIG-140, punto 5;
   `docs/06-monitoring/incidentes/2026-12-09-simulacro-clave-robada.md`). Se hizo el 2026-12-09 en producción, sobre un
   cliente creado para él y borrado al final:
@@ -1873,7 +1875,8 @@ Cierre del Gate 0 (requisitos). Primera versión con la estructura AI-DLC.
 Primera versión etiquetada. Los cambios entre esta versión y la adopción de este changelog (2026-10-12) no se
 registraron aquí; están en el historial de git.
 
-[Unreleased]: https://github.com/jeremialcala/hive/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/jeremialcala/hive/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/jeremialcala/hive/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/jeremialcala/hive/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/jeremialcala/hive/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/jeremialcala/hive/compare/v0.19.0...v0.20.0
