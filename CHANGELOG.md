@@ -22,6 +22,17 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
   - **El feedback loop:** cómo vuelve lo aprendido a las fases anteriores, con lo que ya volvió y lo pendiente.
   - **El Gate 5,** con cuatro de cinco ítems cumplidos: el SLO se mide en producción desde Yggdrasil 0.5.29. Falta
     el simulacro.
+- **El simulacro de clave robada, que cumple el último ítem del Gate 5** (HIG-140, punto 5;
+  `docs/06-monitoring/incidentes/2026-12-09-simulacro-clave-robada.md`). Se hizo el 2026-12-09 en producción, sobre un
+  cliente creado para él y borrado al final:
+  - **Funcionó:** contenido a los 10 s del aviso; las alertas `HiveTokenRechazosRepetidos` y `HiveTokenFrenado`
+    llegaron por ntfy; la evidencia estaba en Loki y en la auditoría del cliente.
+  - **Encontró** que, con un token aún vivo, el atacante añade una clave suya después de contener y vuelve a entrar
+    (HIG-258). También, que el robo no avisa (HIG-259) y que los logs de claves no dicen qué clave ni qué cliente
+    (HIG-260).
+  - **El runbook** vuelve a mirar las claves durante los 10 min siguientes a contener, avisa de la espera del freno
+    al recuperar y dice dónde está de verdad la evidencia. El feedback loop, el Gate 5 y la matriz OWASP (A07, A09)
+    lo recogen.
 
 ### Cambiado
 - **Dependabot ya no propone saltar de versión menor de Python** en las imágenes base (HIG-256;

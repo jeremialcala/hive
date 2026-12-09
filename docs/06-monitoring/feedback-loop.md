@@ -1,10 +1,10 @@
 # Feedback loop: de producción a las fases anteriores
 
 * **Estado:** review
-* **Fecha:** 2026-11-20
+* **Fecha:** 2026-12-09
 * **Decisores:** Jeremi Alcala
 * **Fase AI-DLC:** 06-monitoring
-* **Versión:** 1.0.0
+* **Versión:** 1.1.0
 * **Requisitos:** HIG-140 (Gate 5)
 
 Lo que se aprende en producción vuelve como un cambio en una fase anterior: un requisito, el threat model, una
@@ -32,8 +32,8 @@ flowchart LR
 ## Cómo funciona
 
 - **Cada acción de un postmortem es una issue** del proyecto Hive en Linear, con su origen («Origen: incidente
-  AAAA-MM-DD», «Origen: alerta X») y la fase a la que vuelve. Se cierra cuando cambia el documento de esa fase. Desde el
-  2026-11-05, el plan de Linear no deja crear issues nuevas; mientras siga así, la acción se anota en la tabla de
+  AAAA-MM-DD», «Origen: alerta X») y la fase a la que vuelve. Se cierra cuando cambia el documento de esa fase. Del
+  2026-11-05 al 2026-12-08, el plan de Linear no dejaba crear issues, y las acciones de entonces están en la tabla de
   [pendientes](#pendientes) de este documento.
 - **Un fallo que se escapó lleva su prueba de regresión** (fase 04) antes del arreglo, como cualquier cambio de Hive.
 - **Una alerta que no hizo falta** (avisó sin incidente) se ajusta con datos: su umbral se mueve con lo medido, y su
@@ -59,6 +59,7 @@ El ciclo no es nuevo: esto ya salió de producción y cambió una fase anterior.
 | 2026-11-19 | Un cambio de compose de Yggdrasil no se aplicó con la release que lo traía | 05 de Yggdrasil: el despliegue a mano tras la release, en su README |
 | 2026-11-20 | La primera lectura de Gná llevó a Loki líneas de más de 7 días, que Loki descartó | 06: anotado en la ADR-0013 de Yggdrasil y en HIG-140 |
 | 2026-11-20 | Al escribir el runbook: la ruta que revoca una clave y la baja de un cliente decían que los tokens emitidos dejan de valer al instante, y valen hasta 10 min | 02 y 03: corregidas la descripción de `DELETE /clients/{client_id}/keys/{kid}` (y el contrato OpenAPI) y [exportar y borrar](../03-implementation/exportar-y-borrar.md) |
+| 2026-12-09 | El simulacro de clave robada ([registro](incidentes/2026-12-09-simulacro-clave-robada.md)): el atacante volvió a entrar 5 s después de contener, con un token aún vivo; el robo no avisó; y los logs no decían qué clave ni qué cliente | 06: el escenario A del runbook vuelve a mirar las claves 10 min tras contener, y dice dónde está la evidencia. 03, 04 y 06: HIG-258, HIG-259 y HIG-260 |
 
 ## Pendientes
 
@@ -68,13 +69,16 @@ Los [huecos conocidos](runbook-incidentes.md#huecos-conocidos) del runbook de in
 
 | Hueco | Fase | Qué haría falta |
 |---|---|---|
-| Sin lista de revocados: un token vale 10 min tras quitar su clave | 02 | Una ADR: lista de revocados por `jti` en Bifröst, o un tiempo de vida más corto, frente al coste de consultar en cada petición |
+| Sin lista de revocados: un token vale 10 min tras quitar su clave (medido en el simulacro: unos 9 min 30 s tras contener) | 02 | Una ADR: lista de revocados por `jti` en Bifröst, o un tiempo de vida más corto, frente al coste de consultar en cada petición |
 | Un cliente no se puede suspender | 01 y 03 | Un requisito y su ruta de operador. Que suspenda también sus tokens depende de la fila anterior |
 | Un bot no se puede pausar, y ERR es solo informativo | 01 y 03 | Que el webhook y el motor respeten un estado de bot bloqueado |
 | La carga de credenciales de un bot es `INFO` | 03 y 06 | Un `WARNING` de auditoría, y su frase en la prueba de contrato del contador |
 | Las acciones del operador no van a la auditoría del cliente | 01 | RF20, la auditoría de la plataforma (HIG-109) |
 | Sin procedimiento para Zitadel, Bifröst, Hermod ni la clave de un worker | 05 | Sus procedimientos, en `deploy/idp` y en los repos de Bifröst y de Hermod |
 | Los respaldos guardan la clave de datos envuelta | 02 | Decidido en la ADR-0014 (caducan a los 365 días). Se revisa con el primer cliente externo |
+| Un token sobrevive a su clave también para escribir: añade una clave tras contener (simulacro) | 03 y 04 | HIG-258: las rutas de claves del cliente comprueban que la clave del token sigue registrada |
+| El robo de una clave no avisa (simulacro) | 06 | HIG-259: una alerta cuando un cliente añade una clave |
+| Los logs de claves no dicen qué clave ni qué cliente, y el alta de un cliente es `INFO` (simulacro) | 03 | HIG-260 |
 
 ### Del monitoreo
 

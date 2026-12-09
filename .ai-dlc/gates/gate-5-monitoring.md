@@ -1,7 +1,8 @@
 # Gate 5 — Monitoreo (cierre de Fase 06)
 
-**Abierto** (HIG-140): cuatro de los cinco ítems están cumplidos. El proceso de incidentes está documentado, pero
-falta probarlo con el simulacro (HIG-140, punto 5). El gate se cierra con el simulacro.
+**Los cinco ítems cumplidos** (HIG-140), desde el simulacro de clave robada del 2026-12-09. El gate se cierra cuando
+Jeremi lo aprueba. El simulacro encontró un fallo de seguridad (HIG-258) que no impide cerrarlo: el proceso lo
+detectó y lo devolvió a la fase 03, que es lo que el gate pide.
 
 - [x] SLIs/SLOs definidos y monitoreados
   - **Definidos** (2026-11-20, decisión de Jeremi): hive-api y hive-webhook disponibles el 99,5 % en 30 días, y el 99 %
@@ -28,14 +29,19 @@ falta probarlo con el simulacro (HIG-140, punto 5). El gate se cierra con el sim
   - **Trazas:** Saga, una por mensaje, desde el 2026-10-19 ([trazas](../../docs/03-implementation/trazas.md)).
   - **Cómo encajan:** [06 — Monitoreo](../../docs/06-monitoring/README.md#los-tres-pilares). Los logs no llevan el id
     de traza; queda en el feedback loop.
-- [ ] Proceso de respuesta a incidentes documentado y probado
+- [x] Proceso de respuesta a incidentes documentado y probado
   - **Documentado** ([runbook de incidentes](../../docs/06-monitoring/runbook-incidentes.md)):
     - detectar, clasificar, contener, erradicar, recuperar y postmortem;
     - seis escenarios: clave de un cliente robada, token de Meta filtrado, cliente comprometido, persona
       comprometida, secreto de la plataforma y caída;
     - cómo buscar la evidencia en Loki;
     - el aviso de brechas a los clientes (art. 33.2).
-  - **Falta:** el simulacro sobre el cliente de prueba (HIG-140, punto 5).
+  - **Probado** con el simulacro del escenario A, la clave robada, en producción y sobre un cliente creado para
+    él (2026-12-09; [registro](../../docs/06-monitoring/incidentes/2026-12-09-simulacro-clave-robada.md)):
+    - contenido a los 10 s del aviso, y recuperado;
+    - las alertas llegaron por ntfy, y la evidencia estaba en Loki y en la auditoría del cliente;
+    - encontró que un token aún vivo puede añadir una clave después de contener (HIG-258), que el robo no avisa
+      (HIG-259) y que los logs no dicen qué clave ni qué cliente (HIG-260). El runbook ya lo recoge.
 - [x] Feedback loop a fases previas establecido
   - **Está** ([feedback loop](../../docs/06-monitoring/feedback-loop.md)): cada acción de un postmortem vuelve como un
     cambio en su fase, con una revisión mensual del SLO, la seguridad y las alertas.

@@ -1,10 +1,10 @@
 # Runbook de incidentes
 
 * **Estado:** review
-* **Fecha:** 2026-11-20
+* **Fecha:** 2026-12-09
 * **Decisores:** Jeremi Alcala
 * **Fase AI-DLC:** 06-monitoring
-* **Versión:** 1.0.0
+* **Versión:** 1.1.0
 * **Requisitos:** A09 de la [matriz OWASP](../../.ai-dlc/owasp-mapping.md); HIG-140 (Gate 5); art. 33.2 del GDPR
   ([clasificación de datos](../00-project/data-classification.md))
 
@@ -68,15 +68,27 @@ Con ella se piden tokens de acceso en `/oauth/token` (aserción `private_key_jwt
    y quitar la legítima. `GET /clients` las lista y `DELETE /clients/{client_id}/keys/{kid}` las quita, como
    operador ([revocar y recuperar](../03-implementation/autenticacion.md#revocar-y-recuperar)). Desde ese momento
    no sale ningún token nuevo con ellas.
+
+   **Y volver a mirar durante los 10 minutos siguientes,** quitando lo que aparezca. Con un token que la clave robada
+   emitió antes, el atacante todavía puede añadir una clave suya, y con ella vuelve a entrar sin límite de tiempo. El
+   simulacro lo hizo 5 s después de contener ([2026-12-09](incidentes/2026-12-09-simulacro-clave-robada.md); se
+   arregla en HIG-258). Si vuelve a pasar, es un SEV1 con uso comprobado: paso 2.
 2. **Los tokens ya emitidos siguen valiendo hasta 10 minutos:** la API los valida sin consultar la base, y no hay
    lista de revocados. Si hay indicios de uso (SEV1), se cortan todos los de la plataforma rotando la clave de firma
    del gateway sin esperar ([rotar el par de firma](../03-implementation/autenticacion.md#rotar-el-par-de-firma-del-gateway)).
    Afecta a todos los clientes, al motor y al portal, que piden otro con su aserción.
 3. **El cliente registra una clave nueva:** `POST /clients/{client_id}/keys` (el operador) o `POST /keys` (el
-   cliente, con su prueba).
+   cliente, con su prueba). Si el cliente sale por la misma IP que el atacante (una oficina, un NAT), el freno de
+   `/oauth/token` también lo para a él: hasta 10 min desde el primer rechazo del atacante. En el simulacro esperó
+   casi 8 min.
 
-**Evidencia:** cada alta y cada baja de clave deja un `WARNING` en `hive-api`. Los rechazos dicen el motivo. Ver
-[buscar la evidencia](#buscar-la-evidencia).
+**Evidencia:**
+- **En Loki:** el alta de una clave deja un `WARNING` con su `kid`. La baja también lo deja, pero sin el `kid`. Los
+  rechazos dicen el motivo, pero no el cliente (HIG-260).
+- **La auditoría del cliente** (`GET /audit`, categoría `keys`) registra cada `POST /keys` y la clave que lo hizo:
+  ahí se ve qué hizo la clave robada. Los tokens que emitió y lo que leyó con ellos no quedan en ningún sitio.
+
+Ver [buscar la evidencia](#buscar-la-evidencia).
 
 ### B. El token de Meta de un bot, filtrado
 
@@ -165,7 +177,7 @@ En Odín, Explore con el datasource **Loki** (90 días de logs). Algunas consult
 | Rechazos y frenos de `/oauth/token` | `{contenedor="hive-api"} \|~ "(Rejected\|Turned away) a request for an access token"` |
 | Bots que cambian de estado | `{host="nidavellir"} \|= "Chatbot " \|= " is now "` |
 | Avisos falsos al webhook | `{contenedor="hive-webhook"} \|= "Rejected webhook"` |
-| Acciones auditadas de personas y operadores | `{host="nidavellir"} \|= "Audit: "` |
+| Acciones auditadas de personas (las del operador sobre claves y clientes no están: en el simulacro devolvió 0 líneas) | `{host="nidavellir"} \|= "Audit: "` |
 | Sesiones del portal | `{contenedor="hive-portal"} \|~ "A session began\|The session of person"` |
 | Bajas de clientes y de bots | `{contenedor="hive-api"} \|~ "Client deleted\|deleted chatbot"` |
 | Accesos a Andvari (audit de OpenBao) | `{contenedor="andvari-openbao"}` |
@@ -242,8 +254,19 @@ Lo que hoy no se puede hacer, encontrado al escribir este runbook. Están en el 
    Bifröst y de Hermod, ni la clave de un worker del motor.
 7. **Los respaldos guardan la clave de datos envuelta:** borrar un cliente no borra sus datos de los respaldos hasta
    que caducan, a los 365 días (ADR-0014).
+8. **Un token sobrevive a su clave también para escribir:** con él se puede añadir una clave nueva después de
+   contener (HIG-258). Encontrado en el simulacro.
+9. **El robo de una clave no avisa:** ni usarla ni añadir otra con ella dispara una alerta. Solo avisan los
+   reintentos con claves ya quitadas (HIG-259). Encontrado en el simulacro.
 
 ## El simulacro
 
 El proceso se prueba con un simulacro real sobre el cliente de prueba (decisión de Jeremi del 2026-11-16; HIG-140,
 punto 5). Su resultado se anota aquí y en el Gate 5.
+
+| Fecha | Escenario | Resultado | Registro |
+|---|---|---|---|
+| 2026-12-09 | A, clave robada, en producción y sobre un cliente creado para el simulacro | Contenido a los 10 s del aviso, avisos por ntfy y evidencia en Loki y en la auditoría. Pero el atacante volvió a entrar 5 s después de contener, con un token aún vivo (HIG-258), y el robo no avisó (HIG-259) | [2026-12-09](incidentes/2026-12-09-simulacro-clave-robada.md) |
+
+Quedan por ensayar los escenarios B a F. El E (rotar la clave de firma del gateway) es el que corta al instante los
+tokens robados.
