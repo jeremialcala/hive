@@ -64,6 +64,19 @@ services:
       # the model sits idle. It needs the memlock limit below. In this build it is a load mode, not --mlock.
       - --load-mode
       - mmap+mlock
+      # Gemma's sliding-window cache (SWA, 1024 tokens) kept whole, for the full context of each slot. Without it,
+      # llama-server cannot cut the cache of a slot back, so on every request that reuses one it copied two context
+      # checkpoints of 200 MiB from the GPU to the VM's RAM, with the GPU idle: 0.35 s with a test prompt and 1.3 to
+      # 3.6 s in production, on each of the three calls of a message. With it, reusing a slot costs 35 to 44 ms
+      # (HIG-254, measured on 2026-12-08).
+      - --swa-full
+      # The KV cache in q8_0, so the whole SWA cache fits: 20.7 GB of the 24.6 GB of the 3090, against 23.1 GB in f16
+      # and 19.4 GB before --swa-full. The GPU is the desktop's too. The answers to six test questions at temperature
+      # 0 came out the same as in f16, but for one worded differently. It needs flash attention, which is on.
+      - --cache-type-k
+      - q8_0
+      - --cache-type-v
+      - q8_0
     ulimits:
       memlock: {soft: -1, hard: -1}
     volumes:
