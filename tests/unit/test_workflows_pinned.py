@@ -57,3 +57,22 @@ def test_dependabot_moves_the_pins_of_the_actions_and_of_every_dockerfile():
     assert {each.rstrip("/") or "/" for each in by_ecosystem["docker"]["directories"]} == \
         {each.rstrip("/") or "/" for each in dockerfiles}
     assert all(update["target-branch"] == "develop" for update in config["updates"])
+
+
+def test_dependabot_keeps_python_on_the_minor_version_the_ci_tests():
+    """A new minor version of Python is a migration, not a bump of a pin: #236 took the images to 3.15 while the CI
+    and the locks stayed on 3.12, and broke. Dependabot only moves the digest and the patch release."""
+    config = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
+    docker = next(update for update in config["updates"] if update["package-ecosystem"] == "docker")
+    python = [rule for rule in docker.get("ignore", []) if rule["dependency-name"] == "python"]
+    ci = {re.search(r'python-version:\s*"([\d.]+)"', line).group(1)
+          for workflow in WORKFLOWS for line in workflow.read_text(encoding="utf-8").splitlines()
+          if re.search(r'python-version:\s*"[\d.]+"', line)}
+    images = {match.group(1)
+              for path in ROOT.glob("**/Dockerfile")
+              if not any(part in (".claude", "node_modules", "tests") for part in path.parts)
+              for match in re.finditer(r"^FROM python:(\d+\.\d+)", path.read_text(encoding="utf-8"), re.MULTILINE)}
+
+    assert len(python) == 1
+    assert set(python[0]["update-types"]) == {"version-update:semver-major", "version-update:semver-minor"}
+    assert len(ci) == 1 and images == ci

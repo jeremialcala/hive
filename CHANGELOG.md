@@ -23,6 +23,13 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
   - **El Gate 5,** con cuatro de cinco ítems cumplidos: el SLO se mide en producción desde Yggdrasil 0.5.29. Falta
     el simulacro.
 
+### Cambiado
+- **Dependabot ya no propone saltar de versión menor de Python** en las imágenes base (HIG-256;
+  `.github/dependabot.yml`). Siguen llegando los digest nuevos y los parches de la 3.12. Pasar a otra versión menor
+  es una migración aparte: el CI, los locks y las ruedas se mueven a la vez. El #236 llevó las imágenes a la 3.15
+  con todo lo demás en la 3.12, y falló porque `cffi` no tenía rueda para la 3.15. Una prueba comprueba que la regla
+  sigue en su sitio y que la versión de los Dockerfiles es la misma que prueba el CI.
+
 ### Corregido
 - **Revocar una clave no corta al instante los tokens ya emitidos:** valen hasta que caducan, 10 minutos como
   mucho, porque la API los valida sin consultar la base (ADR-0025). Lo decían mal la descripción de
