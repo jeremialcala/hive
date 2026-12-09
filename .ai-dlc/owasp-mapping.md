@@ -4,7 +4,7 @@
 * **Fecha:** 2026-12-09
 * **Decisores:** Jeremi Alcala
 * **Fase AI-DLC:** 04-testing
-* **Versión:** 1.11.0
+* **Versión:** 1.12.0
 
 Lo que Hive hace de verdad contra cada riesgo del OWASP Top 10:2025, con lo que lo prueba y dónde se decidió. Sustituye
 a la copia de la plantilla, que estaba «sin adaptar todavía» (HIG-133, Gate 3).
@@ -32,7 +32,7 @@ Todas las pruebas citadas existen y corren en el CI: `gateway · test`, `engine 
 | A04 | Fallos criptográficos | Cubierto, con una salvedad | Clave de datos por cliente en Andvari, AES-GCM con el cliente autenticado, sesiones selladas | Cifrado de lo que viaja por el bus (RS08); RS28 |
 | A05 | Inyección | Parcial | Solo ODM por el repositorio; ids, operadores y anidamiento hostiles en cada ruta; 422 sin eco | Fuzzing de los cuerpos con token: `dast · zap` no pasa del `401`; RS11 |
 | A06 | Diseño inseguro | Cubierto, con una salvedad | Threat model; límites de `/oauth/token`, del resto de rutas, del webhook y de envíos; `Idempotency-Key`, ventana y consentimiento | Los contadores del webhook son por proceso, aproximados |
-| A07 | Identificación y autenticación | Cubierto | Aserción firmada y cifrada de un solo uso, DPoP, MFA en el `amr`, BFF con PKCE | DAST con la sesión abierta: `dast · zap` escanea el login sin ella; un token cuya clave ya se quitó todavía añade claves (HIG-258) |
+| A07 | Identificación y autenticación | Cubierto | Aserción firmada y cifrada de un solo uso, DPoP, MFA en el `amr`, BFF con PKCE | DAST con la sesión abierta: `dast · zap` escanea el login sin ella |
 | A08 | Integridad de software y datos | Cubierto | Firma de Meta sobre el cuerpo crudo, contratos versionados, imágenes firmadas por el CI y verificadas antes de levantarlas | — |
 | A09 | Registro y monitorización | Parcial | Logs sin datos personales, `WARNING` de auditoría, trazas sin PII, vigía; alertas de seguridad y del SLO, tablero, logs 90 días en Loki fuera del host, runbook de incidentes, probado con el simulacro de clave robada | Lo que encontró el simulacro: el robo no avisa (HIG-259) y los logs de claves no dicen qué clave ni qué cliente (HIG-260); RS14, RS19, RS25 |
 | A10 | Condiciones excepcionales | Cubierto | 503 para que Meta reintente, fallo cerrado, 500 genérico, bus que reentrega | Mutation testing (HIG-137); RD-19 aceptado |
@@ -295,6 +295,11 @@ Una firma con la forma de la de Meta se lee y se comprueba siempre, también des
   - **Decidido en:** ADR-0033; RS30.
 - **Prueba de posesión antes de añadir una clave** (`shared/auth/key_proof.py`).
   - **Prueba:** `tu/test_key_proof.py::test_a_proof_does_not_serve_twice`.
+- **Un token no escribe claves si la suya ya se quitó** (`require_live_key` en `src/app.py`, HIG-258): ni las rutas de
+  claves del cliente ni las del operador. Lo encontró el simulacro de clave robada del 2026-12-09.
+  - **Prueba:** `tu/test_client_registry.py` (`test_a_token_whose_key_was_removed_cannot_add_a_key`,
+    `test_an_operator_token_whose_key_was_removed_cannot_use_the_registry`).
+  - **Decidido en:** ADR-0025 (adenda del 2026-12-09).
 - **Las personas entran con Zitadel y el canje de tokens.** Se exige `mfa` en el `amr`, y Zitadel lo manda: se comprobó
   en el primer inicio de sesión real, el 2026-10-30.
   - **Prueba:** `tu/test_people.py::test_without_the_second_factor_in_the_amr_there_is_no_token`.
@@ -314,9 +319,8 @@ Una firma con la forma de la de Meta se lee y se comprueba siempre, también des
 **Huecos:**
 - el DAST ([`dast · zap`](../docs/04-testing/dast.md), HIG-90) recorre el login, su callback, la sesión y el logout sin
   una sesión abierta; con ella, no;
-- un token sigue valiendo 10 min tras quitar la clave que lo emitió (ADR-0025), y con él se puede añadir una clave
-  nueva: el atacante vuelve a entrar después de contener. Lo encontró el simulacro de clave robada del 2026-12-09, y
-  se arregla en HIG-258.
+- un token sigue valiendo 10 min tras quitar la clave que lo emitió (ADR-0025), aunque ya solo para leer y para las
+  rutas que no tocan claves (HIG-258).
 
 ## A08 — Integridad de software y datos
 

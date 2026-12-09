@@ -21,7 +21,8 @@ from fastapi.security.utils import get_authorization_scheme_param
 
 from shared.auth.client import ASSERTION_TYPE, GRANT_TYPE
 from shared.auth.gateway_keys import GatewayKeys
-from auth.principal import ClientNotChosen, Principal, authenticate, exchange, exchange_id_token
+from auth.principal import (ClientNotChosen, Principal, authenticate, exchange, exchange_id_token,
+                            key_still_registered)
 from auth import dpop, request_limits, token_limits
 from auth.idp import IdentityProvider, IdpUnavailable
 from shared.auth.tokens import InvalidToken
@@ -217,8 +218,26 @@ def get_repository(principal: Principal = Depends(get_principal)) -> TenantRepos
     return TenantRepository(principal.client_id)
 
 
-async def require_operator(principal: Principal = Depends(get_principal)) -> Principal:
-    """The registry of clients is the operator's. What a caller may do comes from its entry, not from the token."""
+def require_live_key(principal: Principal = Depends(get_principal)) -> Principal:
+    """
+        What writes signing keys: only with a token whose key is still registered (HIG-258). Removing a stolen key
+        stops it getting new tokens, but one it got before lasts ten minutes; without this, that token adds a key
+        of the attacker's and they are back in for good. Found in the stolen-key drill of 2026-12-09. Reading
+        stays as ADR-0025 decided: it does not touch the database.
+    """
+    if not key_still_registered(principal):
+        log.warning(f"Rejected a request of client {principal.client_id}: key {principal.kid} of its access token "
+                    f"is no longer registered")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="HTTP_401_UNAUTHORIZED",
+                            headers={"WWW-Authenticate": f'{DPOP_CHALLENGE}, error="invalid_token"'})
+    return principal
+
+
+def require_operator(principal: Principal = Depends(require_live_key)) -> Principal:
+    """
+        The registry of clients is the operator's. What a caller may do comes from its entry, not from the token:
+        its key has to be still registered too, since the operator writes the keys of every client.
+    """
     if principal.role is not Role.OPERATOR:
         log.warning(f"Client {principal.client_id} was denied an operator endpoint")
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="HTTP_403_FORBIDDEN")
@@ -1016,7 +1035,7 @@ def list_my_keys(principal: Principal = Depends(get_principal)):
 
 
 @app.post(path="/keys", tags=["Clients"], response_model=ResponseData)
-def add_my_key(key: OwnedKeyRequest, principal: Principal = Depends(get_principal)):
+def add_my_key(key: OwnedKeyRequest, principal: Principal = Depends(require_live_key)):
     """
         A client registers a second public key to rotate: both work until it removes the old one. The new key
         signs a proof for the token of this same request, so nobody registers a key they cannot sign with.
@@ -1025,7 +1044,7 @@ def add_my_key(key: OwnedKeyRequest, principal: Principal = Depends(get_principa
 
 
 @app.delete(path="/keys/{kid}", tags=["Clients"], response_model=ResponseData)
-def remove_my_key(kid: str, principal: Principal = Depends(get_principal)):
+def remove_my_key(kid: str, principal: Principal = Depends(require_live_key)):
     """A client revokes one of its keys. It cannot remove the last one: only the operator can let it back in."""
     return ctr_remove_signing_key(principal.client_id, kid, keep_one=True)
 
@@ -1078,5 +1097,5 @@ def remove_service_key(client_id: str, kid: str, _operator: Principal = Depends(
 
 @app.delete(path="/clients/{client_id}/keys/{kid}", tags=["Clients"], response_model=ResponseData)
 def remove_client_key(client_id: str, kid: str, _operator: Principal = Depends(require_operator)):
-    """Revoking a key is deleting it: no new access token is issued with it from then on. One issued before stays good until it expires, at most 10 minutes."""
+    """Revoking a key is deleting it: no new access token is issued with it from then on. One issued before stays good until it expires, at most 10 minutes, but no longer adds or removes keys."""
     return ctr_remove_signing_key(client_id, kid, keep_one=False)

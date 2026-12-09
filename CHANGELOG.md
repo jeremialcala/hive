@@ -57,6 +57,12 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
   `|| true`, y que la subida lee el fichero que escribe el informe.
 
 ### Seguridad
+- **Un token cuya clave ya se quitó no escribe claves** (HIG-258). Lo encontró el simulacro de clave robada del
+  2026-12-09: tras quitar la clave robada, el token que ya había emitido servía para registrar con `POST /keys` una
+  clave del atacante, que volvía a entrar sin fecha de caducidad. Ahora `POST /keys`, `DELETE /keys/{kid}` y todas las
+  rutas del operador piden que la clave del token siga registrada para un cliente activo. Si no, responden 401 y
+  dejan un `WARNING` con el cliente y el `kid`. Leer sigue como decidió la ADR-0025, sin ir a la base, hasta que el
+  token caduca. Adenda en la ADR-0025; el runbook, el feedback loop y la matriz OWASP (A07) lo recogen.
 - **Las dependencias de la documentación pública, sin avisos** (HIG-255). Dos transitivas de Redoc se fijan con
   `overrides` por encima de lo que pide su rango; `npm audit` queda limpio y el lock cumple la regla de las dos
   semanas ([ADR-0026](docs/00-project/adr/0026-documentacion-publica-de-la-api.md)):

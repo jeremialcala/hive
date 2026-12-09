@@ -118,6 +118,16 @@ def authenticate(token: str | None, proofs: list[str], method: str, urls: set[st
                      worker=access.worker, user_id=access.user_id, user_role=access.user_role)
 
 
+def key_still_registered(principal: Principal) -> bool:
+    """
+        Whether the key behind the caller's access token is still registered for an active client. authenticate does
+        not ask (ADR-0025): a token outlives its key for ten minutes. What writes keys asks, because a token that
+        outlives its key must not be able to put a new key in its place (HIG-258). A person signs no key: their
+        token is not bound to one of the registry.
+    """
+    return principal.kid is None or find_signer(principal.client_id, principal.kid) is not None
+
+
 def exchange_id_token(id_token: str | None, client: str | None, idp: IdentityProvider, gateway_keys: GatewayKeys,
                       audience: str, proof_jkt: str) -> tuple[str, int, Principal]:
     """
