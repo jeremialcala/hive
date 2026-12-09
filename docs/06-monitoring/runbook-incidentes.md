@@ -4,7 +4,7 @@
 * **Fecha:** 2026-12-09
 * **Decisores:** Jeremi Alcala
 * **Fase AI-DLC:** 06-monitoring
-* **Versión:** 1.1.0
+* **Versión:** 1.2.0
 * **Requisitos:** A09 de la [matriz OWASP](../../.ai-dlc/owasp-mapping.md); HIG-140 (Gate 5); art. 33.2 del GDPR
   ([clasificación de datos](../00-project/data-classification.md))
 
@@ -69,10 +69,12 @@ Con ella se piden tokens de acceso en `/oauth/token` (aserción `private_key_jwt
    operador ([revocar y recuperar](../03-implementation/autenticacion.md#revocar-y-recuperar)). Desde ese momento
    no sale ningún token nuevo con ellas.
 
-   **Y volver a mirar durante los 10 minutos siguientes,** quitando lo que aparezca. Con un token que la clave robada
-   emitió antes, el atacante todavía puede añadir una clave suya, y con ella vuelve a entrar sin límite de tiempo. El
-   simulacro lo hizo 5 s después de contener ([2026-12-09](incidentes/2026-12-09-simulacro-clave-robada.md); se
-   arregla en HIG-258). Si vuelve a pasar, es un SEV1 con uso comprobado: paso 2.
+   **Y volver a mirar un par de veces en los 10 minutos siguientes.** Antes de HIG-258, un token que la clave robada
+   había emitido servía para añadir una clave del atacante, y con ella volvía a entrar sin límite de tiempo: el
+   simulacro lo hizo 5 s después de contener ([2026-12-09](incidentes/2026-12-09-simulacro-clave-robada.md)). Desde
+   HIG-258, las rutas que escriben claves, y todas las del operador, piden que la clave del token siga registrada:
+   responden 401 y dejan un `WARNING` «… is no longer registered» con el cliente y el `kid`. Esa línea en Loki
+   después de contener es el atacante intentándolo: SEV1 con uso comprobado, paso 2.
 2. **Los tokens ya emitidos siguen valiendo hasta 10 minutos:** la API los valida sin consultar la base, y no hay
    lista de revocados. Si hay indicios de uso (SEV1), se cortan todos los de la plataforma rotando la clave de firma
    del gateway sin esperar ([rotar el par de firma](../03-implementation/autenticacion.md#rotar-el-par-de-firma-del-gateway)).
@@ -177,6 +179,7 @@ En Odín, Explore con el datasource **Loki** (90 días de logs). Algunas consult
 | Rechazos y frenos de `/oauth/token` | `{contenedor="hive-api"} \|~ "(Rejected\|Turned away) a request for an access token"` |
 | Bots que cambian de estado | `{host="nidavellir"} \|= "Chatbot " \|= " is now "` |
 | Avisos falsos al webhook | `{contenedor="hive-webhook"} \|= "Rejected webhook"` |
+| Un token de una clave ya quitada que intenta escribir claves (HIG-258) | `{contenedor="hive-api"} \|= "is no longer registered"` |
 | Acciones auditadas de personas (las del operador sobre claves y clientes no están: en el simulacro devolvió 0 líneas) | `{host="nidavellir"} \|= "Audit: "` |
 | Sesiones del portal | `{contenedor="hive-portal"} \|~ "A session began\|The session of person"` |
 | Bajas de clientes y de bots | `{contenedor="hive-api"} \|~ "Client deleted\|deleted chatbot"` |
@@ -254,8 +257,8 @@ Lo que hoy no se puede hacer, encontrado al escribir este runbook. Están en el 
    Bifröst y de Hermod, ni la clave de un worker del motor.
 7. **Los respaldos guardan la clave de datos envuelta:** borrar un cliente no borra sus datos de los respaldos hasta
    que caducan, a los 365 días (ADR-0014).
-8. **Un token sobrevive a su clave también para escribir:** con él se puede añadir una clave nueva después de
-   contener (HIG-258). Encontrado en el simulacro.
+8. ~~**Un token sobrevive a su clave también para escribir.**~~ Encontrado en el simulacro y corregido en HIG-258:
+   ya solo lee, hasta que caduca (hueco 1).
 9. **El robo de una clave no avisa:** ni usarla ni añadir otra con ella dispara una alerta. Solo avisan los
    reintentos con claves ya quitadas (HIG-259). Encontrado en el simulacro.
 

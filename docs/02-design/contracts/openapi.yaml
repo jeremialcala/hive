@@ -2810,7 +2810,7 @@ paths:
   /clients/{client_id}/keys/{kid}:
     delete:
       description: 'Revoking a key is deleting it: no new access token is issued with it from then on. One issued
-        before stays good until it expires, at most 10 minutes.'
+        before stays good until it expires, at most 10 minutes, but no longer adds or removes keys.'
       operationId: remove_client_key_clients__client_id__keys__kid__delete
       parameters:
       - in: path
