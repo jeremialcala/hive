@@ -1,10 +1,10 @@
 # Matriz OWASP Top 10:2025 → controles de Hive
 
 * **Estado:** review
-* **Fecha:** 2026-11-20
+* **Fecha:** 2026-12-09
 * **Decisores:** Jeremi Alcala
 * **Fase AI-DLC:** 04-testing
-* **Versión:** 1.10.0
+* **Versión:** 1.11.0
 
 Lo que Hive hace de verdad contra cada riesgo del OWASP Top 10:2025, con lo que lo prueba y dónde se decidió. Sustituye
 a la copia de la plantilla, que estaba «sin adaptar todavía» (HIG-133, Gate 3).
@@ -32,9 +32,9 @@ Todas las pruebas citadas existen y corren en el CI: `gateway · test`, `engine 
 | A04 | Fallos criptográficos | Cubierto, con una salvedad | Clave de datos por cliente en Andvari, AES-GCM con el cliente autenticado, sesiones selladas | Cifrado de lo que viaja por el bus (RS08); RS28 |
 | A05 | Inyección | Parcial | Solo ODM por el repositorio; ids, operadores y anidamiento hostiles en cada ruta; 422 sin eco | Fuzzing de los cuerpos con token: `dast · zap` no pasa del `401`; RS11 |
 | A06 | Diseño inseguro | Cubierto, con una salvedad | Threat model; límites de `/oauth/token`, del resto de rutas, del webhook y de envíos; `Idempotency-Key`, ventana y consentimiento | Los contadores del webhook son por proceso, aproximados |
-| A07 | Identificación y autenticación | Cubierto | Aserción firmada y cifrada de un solo uso, DPoP, MFA en el `amr`, BFF con PKCE | DAST con la sesión abierta: `dast · zap` escanea el login sin ella |
+| A07 | Identificación y autenticación | Cubierto | Aserción firmada y cifrada de un solo uso, DPoP, MFA en el `amr`, BFF con PKCE | DAST con la sesión abierta: `dast · zap` escanea el login sin ella; un token cuya clave ya se quitó todavía añade claves (HIG-258) |
 | A08 | Integridad de software y datos | Cubierto | Firma de Meta sobre el cuerpo crudo, contratos versionados, imágenes firmadas por el CI y verificadas antes de levantarlas | — |
-| A09 | Registro y monitorización | Parcial | Logs sin datos personales, `WARNING` de auditoría, trazas sin PII, vigía; alertas de seguridad y del SLO, tablero, logs 90 días en Loki fuera del host, runbook de incidentes | El simulacro del runbook (HIG-140, punto 5); RS14, RS19, RS25 |
+| A09 | Registro y monitorización | Parcial | Logs sin datos personales, `WARNING` de auditoría, trazas sin PII, vigía; alertas de seguridad y del SLO, tablero, logs 90 días en Loki fuera del host, runbook de incidentes, probado con el simulacro de clave robada | Lo que encontró el simulacro: el robo no avisa (HIG-259) y los logs de claves no dicen qué clave ni qué cliente (HIG-260); RS14, RS19, RS25 |
 | A10 | Condiciones excepcionales | Cubierto | 503 para que Meta reintente, fallo cerrado, 500 genérico, bus que reentrega | Mutation testing (HIG-137); RD-19 aceptado |
 
 ## A01 — Control de acceso
@@ -311,8 +311,12 @@ Una firma con la forma de la de Meta se lee y se comprueba siempre, también des
   - **Prueba:** `tu/test_webhook_security.py::test_verification_never_passes_for_a_bot_without_verify_token`.
   - **Decidido en:** RS04.
 
-**Huecos:** el DAST ([`dast · zap`](../docs/04-testing/dast.md), HIG-90) recorre el login, su callback, la sesión y el
-logout sin una sesión abierta; con ella, no.
+**Huecos:**
+- el DAST ([`dast · zap`](../docs/04-testing/dast.md), HIG-90) recorre el login, su callback, la sesión y el logout sin
+  una sesión abierta; con ella, no;
+- un token sigue valiendo 10 min tras quitar la clave que lo emitió (ADR-0025), y con él se puede añadir una clave
+  nueva: el atacante vuelve a entrar después de contener. Lo encontró el simulacro de clave robada del 2026-12-09, y
+  se arregla en HIG-258.
 
 ## A08 — Integridad de software y datos
 
@@ -386,8 +390,10 @@ verifica nada.
   del art. 33.2.
 
 **Huecos:**
-- el runbook no se ha probado: el simulacro sobre el cliente de prueba es HIG-140, punto 5. Los huecos que encontró
-  al escribirlo están en el [feedback loop](../docs/06-monitoring/feedback-loop.md#pendientes);
+- el runbook se probó con el simulacro de clave robada del 2026-12-09
+  ([registro](../docs/06-monitoring/incidentes/2026-12-09-simulacro-clave-robada.md)): el robo no avisa (HIG-259) y los
+  logs de claves no dicen qué clave ni qué cliente (HIG-260). Estos huecos y los que se encontraron al escribirlo
+  están en el [feedback loop](../docs/06-monitoring/feedback-loop.md#pendientes);
 - la auditoría por cliente, legible por el `cliente-admin`, es HIG-95 (RS14, RS25);
 - los eventos del bus sin datos personales siguen pendientes (RS19).
 

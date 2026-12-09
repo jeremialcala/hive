@@ -1,10 +1,10 @@
 # 06 — Monitoreo (Gate 5)
 
 * **Estado:** review
-* **Fecha:** 2026-11-20
+* **Fecha:** 2026-12-09
 * **Decisores:** Jeremi Alcala
 * **Fase AI-DLC:** 06-monitoring
-* **Versión:** 1.0.0
+* **Versión:** 1.1.0
 * **Requisitos:** A09 de la [matriz OWASP](../../.ai-dlc/owasp-mapping.md); HIG-140 (Gate 5)
 
 Cómo se sabe qué le pasa a Hive en producción, quién avisa y qué se hace entonces. Hive no tiene su propio sistema
@@ -18,6 +18,7 @@ avisa.
 | [Eventos de seguridad](eventos-de-seguridad.md) | El contador que convierte en métricas los eventos de seguridad de los logs |
 | [Runbook de incidentes](runbook-incidentes.md) | Qué se hace con una clave robada, un token de Meta filtrado, un cliente comprometido o una caída |
 | [Feedback loop](feedback-loop.md) | Cómo vuelve lo que se aprende en producción a los requisitos, el diseño y las pruebas |
+| [Incidentes](incidentes/) | El registro y el postmortem de cada incidente y de cada simulacro |
 
 Cierra con el [Gate 5](../../.ai-dlc/gates/gate-5-monitoring.md).
 
