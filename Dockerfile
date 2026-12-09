@@ -15,8 +15,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /usr/src/app
 
 # Runtime dependencies only, from the lock and with hash verification: nothing is re-resolved at build time.
+# Then pip goes, in the same layer: nothing runs it once the image is built, and the one the base brings had six
+# CVEs on 2026-12-09 (HIG-255). The base's own copy for ensurepip goes too.
 COPY requirements.lock ./
-RUN pip install --no-cache-dir --require-hashes -r requirements.lock
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock \
+ && pip uninstall --yes pip \
+ && rm -rf /usr/local/lib/python3*/ensurepip/_bundled
 
 # Only the application code. config.env and certs/ live outside src/, and .dockerignore keeps them out of the
 # build context as a second barrier.

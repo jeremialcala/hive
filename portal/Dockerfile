@@ -17,9 +17,13 @@ RUN apt-get update \
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-# Only what runs, from the lock and with hashes, and only wheels: nothing is resolved again, nor compiled.
+# Only what runs, from the lock and with hashes, and only wheels: nothing is resolved again, nor compiled. Then pip
+# goes, in the same layer: nothing runs it once the image is built, and the base's had six CVEs on 2026-12-09
+# (HIG-255). The base's own copy for ensurepip goes too.
 COPY portal/requirements.lock /tmp/requirements.lock
 RUN pip install --no-cache-dir --require-hashes --only-binary=:all: -r /tmp/requirements.lock \
+ && pip uninstall --yes pip \
+ && rm -rf /usr/local/lib/python3*/ensurepip/_bundled \
  && rm /tmp/requirements.lock
 
 WORKDIR /usr/src/app

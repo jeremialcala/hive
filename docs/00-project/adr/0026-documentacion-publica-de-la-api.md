@@ -4,7 +4,7 @@
 * **Fecha:** 2026-10-26
 * **Decisores:** Jeremi Alcala
 * **Fase AI-DLC:** 05-deployment
-* **Versión:** 0.1.0
+* **Versión:** 0.1.1
 * **ID:** ADR-0026
 * **Supersede:** —
 * **Controles OWASP afectados:** A05 (la API sigue sin servir su esquema, y la página tiene una CSP sin nada de
@@ -53,8 +53,12 @@ Al prepararla para publicarla, el contrato tenía cosas que no podían salir as�
    documentación de desarrollo llamaría a producción.
 8. **Las dependencias, como las de Python:** versiones exactas en `package.json`, y un `package-lock.json` resuelto
    con `npm install --before=<hace dos semanas>`, que respeta la regla de las dos semanas también en las 115
-   transitivas. `npm ci --ignore-scripts` en la construcción y `npm audit` limpio. DOMPurify se fija en 3.4.17 con
-   `overrides`, porque la 3.4.16 tenía un aviso crítico.
+   transitivas. `npm ci --ignore-scripts` en la construcción y `npm audit` limpio. Dos transitivas de Redoc se fijan
+   con `overrides` por encima de lo que pide su rango, por sus avisos:
+   - **DOMPurify:** 3.4.17 desde el 2026-10-26, porque la 3.4.16 tenía un aviso crítico. Desde el 2026-12-09, la
+     3.5.0, por CVE-2026-140391 y CVE-2026-144292.
+   - **fast-xml-parser** (la usa `openapi-sampler`): 5.12.1 desde el 2026-12-09, por CVE-2026-126066 y
+     GHSA-7cfw-w2rf-f3jc.
 
 ## Alternativas consideradas
 
