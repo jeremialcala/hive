@@ -23,9 +23,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 # Solo lo de ejecución, del lock y con hashes: nada se vuelve a resolver al construir. Solo ruedas: si algún día
-# una dependencia pide compilarse, la construcción falla aquí en vez de traer un compilador a la imagen.
+# una dependencia pide compilarse, la construcción falla aquí en vez de traer un compilador a la imagen. Después se
+# va pip, en la misma capa: nada lo ejecuta una vez hecha la imagen, y el de la base tenía seis CVE el 2026-12-09
+# (HIG-255). También la copia que guarda la base para ensurepip.
 COPY engine/requirements.lock /tmp/requirements.lock
 RUN pip install --no-cache-dir --require-hashes --only-binary=:all: -r /tmp/requirements.lock \
+ && pip uninstall --yes pip \
+ && rm -rf /usr/local/lib/python3*/ensurepip/_bundled \
  && rm /tmp/requirements.lock
 
 WORKDIR /usr/src/app

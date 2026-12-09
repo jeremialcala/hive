@@ -32,6 +32,16 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
   reloj, y tres envíos a caballo entre dos minutos no llegaban al límite (falló el 2026-11-20 en el #233). Ahora
   cuentan a una hora fija, y una prueba nueva deja escrito que en el cambio de minuto la cuenta empieza de cero.
 
+### Seguridad
+- **Las dependencias de la documentación pública, sin avisos** (HIG-255). Dos transitivas de Redoc se fijan con
+  `overrides` por encima de lo que pide su rango; `npm audit` queda limpio y el lock cumple la regla de las dos
+  semanas ([ADR-0026](docs/00-project/adr/0026-documentacion-publica-de-la-api.md)):
+  - **dompurify** 3.4.17 → 3.5.0 (CVE-2026-144292, HIGH; CVE-2026-140391).
+  - **fast-xml-parser** 5.11.2 → 5.12.1 (CVE-2026-126066, GHSA-7cfw-w2rf-f3jc), que usa `openapi-sampler`.
+- **pip fuera de las imágenes de Python** (gateway, motor y portal; HIG-255). El 25.0.1 de la imagen base tenía
+  seis CVE, cinco MEDIUM, y nada lo ejecuta una vez construida la imagen: se desinstala en la misma capa que instala
+  el lock, junto con la copia que la base guarda para `ensurepip`.
+
 ## [0.22.0] - 2026-11-16
 
 ### Seguridad
