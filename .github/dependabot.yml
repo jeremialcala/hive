@@ -30,5 +30,12 @@ updates:
     groups:
       imagenes-base:
         patterns: ["*"]
+    # Python stays on the minor version the CI tests and the locks were compiled for (3.12): a jump such as 3.12 →
+    # 3.15 changes the interpreter under every dependency, and is a migration of its own, with the CI, the locks and
+    # the wheels moved together (#236 broke on cffi, with no wheel for 3.15). New digests and patch releases of
+    # 3.12 still come in.
+    ignore:
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     commit-message:
       prefix: build

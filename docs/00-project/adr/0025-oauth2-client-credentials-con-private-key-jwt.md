@@ -4,7 +4,7 @@
 * **Fecha:** 2026-10-26
 * **Decisores:** Jeremi Alcala
 * **Fase AI-DLC:** 02-design
-* **Versión:** 0.1.0
+* **Versión:** 0.2.0
 * **ID:** ADR-0025
 * **Supersede:** en parte [ADR-0005](0005-jwt-firmado-por-el-cliente-dentro-del-jwe.md) y
   [ADR-0009](0009-parametros-del-token-de-autenticacion.md): el JWT firmado por el cliente dentro de un JWE ya no se
@@ -71,6 +71,12 @@ identifique la clave autorizada.
 5. **Dura 10 minutos.** Es el tiempo que tarda en notarse revocar una clave o desactivar un cliente: los tokens ya
    emitidos valen hasta que caducan. Revocar una clave impide al momento pedir uno nuevo.
 
+   *Adenda del 2026-12-09 (HIG-258):* lo que escribe claves sí va a la base. `POST /keys`, `DELETE /keys/{kid}` y
+   todas las rutas del operador piden que la clave del token siga registrada para un cliente activo, y si no,
+   responden 401. Sin eso, el token que sobrevive a una clave robada servía para registrar otra del atacante, que
+   volvía a entrar sin fecha de caducidad: lo encontró el simulacro de clave robada. Son rutas raras y que ya
+   escriben en la base, así que la consulta no cuesta lo que costaría en cada petición.
+
 6. **El gateway tiene una clave de firma propia**, un par P-256 (`use: sig`), en el mismo fichero JWK Set que su par
    RSA de cifrado. No se usa la clave de cifrado para firmar.
    - Firma la clave de firma más nueva del fichero; todas verifican, para poder rotarla.
@@ -117,7 +123,8 @@ firma de nuevo en cada petición, que es justo lo que se quita. Queda para cuand
 - **Un token de acceso robado vale hasta que caduca**, y en cualquier petición: es un token de portador. Solo viaja por
   TLS, y no queda en el log.
 - **Revocar una clave tarda hasta 10 minutos** en cerrar el paso a quien ya tenía un token. Si hace falta cortar al
-  instante, se rota la clave de firma del gateway: todos los tokens dejan de valer.
+  instante, se rota la clave de firma del gateway: todos los tokens dejan de valer. Desde el 2026-12-09, ese token ya
+  no escribe claves (adenda del punto 5).
 - **No hay límite de tasa** en `/oauth/token`, como en el resto (RS10). *Resuelto el 2026-10-28 por la [ADR-0028](0028-limite-de-peticiones-en-oauth-token.md), en el
   borde y en la aplicación.*
 - **El contrato OpenAPI** declara el esquema `oauth2` con el flujo `clientCredentials`.

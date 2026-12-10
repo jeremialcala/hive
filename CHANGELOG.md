@@ -7,6 +7,73 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-09
+
+### Añadido
+- **La fase 06 de monitoreo, para el Gate 5** (HIG-140, punto 4; `docs/06-monitoring/`):
+  - **SLI y SLO:** hive-api y hive-webhook disponibles el 99,5 % en 30 días y el 99 % de las respuestas en menos de
+    1 s, medidos con sondas desde fuera (decisión de Jeremi del 2026-11-20). Incluye la política del presupuesto de
+    errores. Las reglas, las alertas y el tablero «Hive · SLO» están en Yggdrasil (higerotech/yggdrasil#134).
+  - **Los tres pilares:** métricas en Mimir, logs en Loki (90 días, fuera de nidavellir) y trazas en Saga, y cómo
+    encajan.
+  - **El inventario de alertas y tableros** que vigilan a Hive.
+  - **El runbook de incidentes:** del aviso al postmortem, con seis escenarios (clave robada, token de Meta
+    filtrado, cliente comprometido, persona comprometida, secreto de la plataforma y caída), consultas de Loki y el
+    aviso de brechas a los clientes (art. 33.2). Este último era un entregable pendiente de la clasificación de
+    datos.
+  - **El feedback loop:** cómo vuelve lo aprendido a las fases anteriores, con lo que ya volvió y lo pendiente.
+  - **El Gate 5:** el SLO se mide en producción desde Yggdrasil 0.5.29, y con el simulacro de la entrada siguiente
+    se cumplen sus cinco ítems.
+- **El simulacro de clave robada, que cumple el último ítem del Gate 5** (HIG-140, punto 5;
+  `docs/06-monitoring/incidentes/2026-12-09-simulacro-clave-robada.md`). Se hizo el 2026-12-09 en producción, sobre un
+  cliente creado para él y borrado al final:
+  - **Funcionó:** contenido a los 10 s del aviso; las alertas `HiveTokenRechazosRepetidos` y `HiveTokenFrenado`
+    llegaron por ntfy; la evidencia estaba en Loki y en la auditoría del cliente.
+  - **Encontró** que, con un token aún vivo, el atacante añade una clave suya después de contener y vuelve a entrar
+    (HIG-258). También, que el robo no avisa (HIG-259) y que los logs de claves no dicen qué clave ni qué cliente
+    (HIG-260).
+  - **El runbook** vuelve a mirar las claves durante los 10 min siguientes a contener, avisa de la espera del freno
+    al recuperar y dice dónde está de verdad la evidencia. El feedback loop, el Gate 5 y la matriz OWASP (A07, A09)
+    lo recogen.
+
+### Cambiado
+- **Dependabot ya no propone saltar de versión menor de Python** en las imágenes base (HIG-256;
+  `.github/dependabot.yml`). Siguen llegando los digest nuevos y los parches de la 3.12. Pasar a otra versión menor
+  es una migración aparte: el CI, los locks y las ruedas se mueven a la vez. El #236 llevó las imágenes a la 3.15
+  con todo lo demás en la 3.12, y falló porque `cffi` no tenía rueda para la 3.15. Una prueba comprueba que la regla
+  sigue en su sitio y que la versión de los Dockerfiles es la misma que prueba el CI.
+
+### Corregido
+- **Revocar una clave no corta al instante los tokens ya emitidos:** valen hasta que caducan, 10 minutos como
+  mucho, porque la API los valida sin consultar la base (ADR-0025). Lo decían mal la descripción de
+  `DELETE /clients/{client_id}/keys/{kid}`, y con ella el contrato OpenAPI, y la baja de un cliente en
+  `exportar-y-borrar.md`.
+- **Las pruebas de los límites de envío dependían de la hora del CI:** los contadores van por el minuto y el día del
+  reloj, y tres envíos a caballo entre dos minutos no llegaban al límite (falló el 2026-11-20 en el #233). Ahora
+  cuentan a una hora fija, y una prueba nueva deja escrito que en el cambio de minuto la cuenta empieza de cero.
+- **Los informes de Trivy no llegaban a la pestaña Security** (HIG-257; `seguridad.yml`). Desde el 2026-11-05, el
+  paso «Informe de la imagen» escribía el SARIF en el repositorio montado de solo lectura. Trivy fallaba, un
+  `|| true` lo callaba y la subida se saltaba porque no había fichero. El umbral que bloquea sí funcionaba, porque no
+  escribe nada. Ahora el SARIF sale a `informe/`, montado con escritura, y un fallo del informe rompe el job. Una
+  prueba nueva comprueba que ningún Trivy de los workflows escribe en un montaje de solo lectura ni se calla con
+  `|| true`, y que la subida lee el fichero que escribe el informe.
+
+### Seguridad
+- **Un token cuya clave ya se quitó no escribe claves** (HIG-258). Lo encontró el simulacro de clave robada del
+  2026-12-09: tras quitar la clave robada, el token que ya había emitido servía para registrar con `POST /keys` una
+  clave del atacante, que volvía a entrar sin fecha de caducidad. Ahora `POST /keys`, `DELETE /keys/{kid}` y todas las
+  rutas del operador piden que la clave del token siga registrada para un cliente activo. Si no, responden 401 y
+  dejan un `WARNING` con el cliente y el `kid`. Leer sigue como decidió la ADR-0025, sin ir a la base, hasta que el
+  token caduca. Adenda en la ADR-0025; el runbook, el feedback loop y la matriz OWASP (A07) lo recogen.
+- **Las dependencias de la documentación pública, sin avisos** (HIG-255). Dos transitivas de Redoc se fijan con
+  `overrides` por encima de lo que pide su rango; `npm audit` queda limpio y el lock cumple la regla de las dos
+  semanas ([ADR-0026](docs/00-project/adr/0026-documentacion-publica-de-la-api.md)):
+  - **dompurify** 3.4.17 → 3.5.0 (CVE-2026-144292, HIGH; CVE-2026-140391).
+  - **fast-xml-parser** 5.11.2 → 5.12.1 (CVE-2026-126066, GHSA-7cfw-w2rf-f3jc), que usa `openapi-sampler`.
+- **pip fuera de las imágenes de Python** (gateway, motor y portal; HIG-255). El 25.0.1 de la imagen base tenía
+  seis CVE, cinco MEDIUM, y nada lo ejecuta una vez construida la imagen: se desinstala en la misma capa que instala
+  el lock, junto con la copia que la base guarda para `ensurepip`.
+
 ## [0.22.0] - 2026-11-16
 
 ### Seguridad
@@ -1808,7 +1875,8 @@ Cierre del Gate 0 (requisitos). Primera versión con la estructura AI-DLC.
 Primera versión etiquetada. Los cambios entre esta versión y la adopción de este changelog (2026-10-12) no se
 registraron aquí; están en el historial de git.
 
-[Unreleased]: https://github.com/jeremialcala/hive/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/jeremialcala/hive/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/jeremialcala/hive/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/jeremialcala/hive/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/jeremialcala/hive/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/jeremialcala/hive/compare/v0.19.0...v0.20.0

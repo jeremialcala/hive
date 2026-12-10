@@ -1,10 +1,10 @@
 # Autenticación: cómo se llama al servicio y cómo se opera
 
 * **Estado:** review
-* **Fecha:** 2026-10-30
+* **Fecha:** 2026-12-09
 * **Decisores:** Jeremi Alcala
 * **Fase AI-DLC:** 03-implementation
-* **Versión:** 0.6.1
+* **Versión:** 0.6.2
 
 Todo endpoint que no sea el webhook de Meta, `/health` ni `/oauth/token` pide un **token de acceso** en la cabecera
 `Authorization: DPoP <token>`, y a su lado una **prueba DPoP** en la cabecera `DPoP`. Es OAuth 2.0 con la concesión
@@ -320,7 +320,7 @@ del gateway. Solo se acepta una clave pública P-256; una privada se rechaza y n
 
 | Situación | Qué hacer |
 |---|---|
-| Una clave de un cliente está comprometida | Quitar **todas** las claves que el cliente no reconozca, no solo esa: `GET /clients` las lista en `keys` de cada cliente, y cada una se quita con `DELETE /clients/{client_id}/keys/{kid}`. Desde ese momento no consigue ningún token de acceso nuevo, pero el que ya tenía vale hasta que caduca, 10 minutos como mucho (ADR-0025). Para cortarlos todos al instante, se rota la clave de firma del gateway (abajo). Quien tenía la clave pudo añadir otra suya con ella, con su prueba, y quitar la legítima; cada alta de una clave deja una línea de aviso en el log con su `kid`, y cada baja otra. Si el cliente se queda sin ninguna, se le registra la nueva como en la fila siguiente |
+| Una clave de un cliente está comprometida | Quitar **todas** las claves que el cliente no reconozca, no solo esa: `GET /clients` las lista en `keys` de cada cliente, y cada una se quita con `DELETE /clients/{client_id}/keys/{kid}`. Desde ese momento no consigue ningún token de acceso nuevo, pero el que ya tenía vale hasta que caduca, 10 minutos como mucho (ADR-0025), aunque ya no sirve para añadir ni quitar claves (HIG-258). Para cortarlos todos al instante, se rota la clave de firma del gateway (abajo). Quien tenía la clave pudo añadir otra suya con ella, con su prueba, y quitar la legítima; cada alta de una clave deja una línea de aviso en el log con su `kid`, y cada baja otra. Si el cliente se queda sin ninguna, se le registra la nueva como en la fila siguiente |
 | Un cliente perdió su clave | `POST /clients/{client_id}/keys` con la pública nueva |
 | El operador perdió la suya | Repetir el paso 3 de la puesta en marcha |
 

@@ -1,10 +1,10 @@
 # Matriz OWASP Top 10:2025 → controles de Hive
 
 * **Estado:** review
-* **Fecha:** 2026-11-05
+* **Fecha:** 2026-12-09
 * **Decisores:** Jeremi Alcala
 * **Fase AI-DLC:** 04-testing
-* **Versión:** 1.9.0
+* **Versión:** 1.12.0
 
 Lo que Hive hace de verdad contra cada riesgo del OWASP Top 10:2025, con lo que lo prueba y dónde se decidió. Sustituye
 a la copia de la plantilla, que estaba «sin adaptar todavía» (HIG-133, Gate 3).
@@ -34,7 +34,7 @@ Todas las pruebas citadas existen y corren en el CI: `gateway · test`, `engine 
 | A06 | Diseño inseguro | Cubierto, con una salvedad | Threat model; límites de `/oauth/token`, del resto de rutas, del webhook y de envíos; `Idempotency-Key`, ventana y consentimiento | Los contadores del webhook son por proceso, aproximados |
 | A07 | Identificación y autenticación | Cubierto | Aserción firmada y cifrada de un solo uso, DPoP, MFA en el `amr`, BFF con PKCE | DAST con la sesión abierta: `dast · zap` escanea el login sin ella |
 | A08 | Integridad de software y datos | Cubierto | Firma de Meta sobre el cuerpo crudo, contratos versionados, imágenes firmadas por el CI y verificadas antes de levantarlas | — |
-| A09 | Registro y monitorización | Parcial | Logs sin datos personales, `WARNING` de auditoría, trazas sin PII, vigía | Alertas, tablero y runbook (HIG-140); RS14, RS19, RS25 |
+| A09 | Registro y monitorización | Parcial | Logs sin datos personales, `WARNING` de auditoría, trazas sin PII, vigía; alertas de seguridad y del SLO, tablero, logs 90 días en Loki fuera del host, runbook de incidentes, probado con el simulacro de clave robada | Lo que encontró el simulacro: el robo no avisa (HIG-259) y los logs de claves no dicen qué clave ni qué cliente (HIG-260); RS14, RS19, RS25 |
 | A10 | Condiciones excepcionales | Cubierto | 503 para que Meta reintente, fallo cerrado, 500 genérico, bus que reentrega | Mutation testing (HIG-137); RD-19 aceptado |
 
 ## A01 — Control de acceso
@@ -295,6 +295,11 @@ Una firma con la forma de la de Meta se lee y se comprueba siempre, también des
   - **Decidido en:** ADR-0033; RS30.
 - **Prueba de posesión antes de añadir una clave** (`shared/auth/key_proof.py`).
   - **Prueba:** `tu/test_key_proof.py::test_a_proof_does_not_serve_twice`.
+- **Un token no escribe claves si la suya ya se quitó** (`require_live_key` en `src/app.py`, HIG-258): ni las rutas de
+  claves del cliente ni las del operador. Lo encontró el simulacro de clave robada del 2026-12-09.
+  - **Prueba:** `tu/test_client_registry.py` (`test_a_token_whose_key_was_removed_cannot_add_a_key`,
+    `test_an_operator_token_whose_key_was_removed_cannot_use_the_registry`).
+  - **Decidido en:** ADR-0025 (adenda del 2026-12-09).
 - **Las personas entran con Zitadel y el canje de tokens.** Se exige `mfa` en el `amr`, y Zitadel lo manda: se comprobó
   en el primer inicio de sesión real, el 2026-10-30.
   - **Prueba:** `tu/test_people.py::test_without_the_second_factor_in_the_amr_there_is_no_token`.
@@ -311,8 +316,11 @@ Una firma con la forma de la de Meta se lee y se comprueba siempre, también des
   - **Prueba:** `tu/test_webhook_security.py::test_verification_never_passes_for_a_bot_without_verify_token`.
   - **Decidido en:** RS04.
 
-**Huecos:** el DAST ([`dast · zap`](../docs/04-testing/dast.md), HIG-90) recorre el login, su callback, la sesión y el
-logout sin una sesión abierta; con ella, no.
+**Huecos:**
+- el DAST ([`dast · zap`](../docs/04-testing/dast.md), HIG-90) recorre el login, su callback, la sesión y el logout sin
+  una sesión abierta; con ella, no;
+- un token sigue valiendo 10 min tras quitar la clave que lo emitió (ADR-0025), aunque ya solo para leer y para las
+  rutas que no tocan claves (HIG-258).
 
 ## A08 — Integridad de software y datos
 
@@ -373,9 +381,23 @@ verifica nada.
   - **Decidido en:** `docs/03-implementation/trazas.md`.
 - **El vigía** (`deploy/vigia/hive-vigia.sh`): reinicia lo que no está healthy y avisa por ntfy.
   - **Prueba:** `tu/test_hive_vigia.py::test_reinicia_lo_unhealthy_y_avisa`.
+- **Alertas de seguridad** (HIG-140): el contador de eventos de los logs y ocho alertas en Yggdrasil
+  ([eventos de seguridad](../docs/06-monitoring/eventos-de-seguridad.md)).
+  - **Prueba:** `tu/test_hive_seguridad.py` fija contra el código cada frase que cuenta; las alertas, con promtool
+    en Yggdrasil (`hive-alertas.test.yml`).
+- **El tablero «Hive · seguridad»** en Odín, revisado en producción el 2026-11-20.
+- **Los logs, fuera del host que los escribe:** Loki los guarda 90 días en midgard, sin borrado por API
+  (ADR-0013 de Yggdrasil).
+- **El SLO, medido desde fuera** ([SLO](../docs/06-monitoring/slo.md)), con alertas de quema del presupuesto.
+  - **Prueba:** `hive-slo.test.yml` de Yggdrasil.
+- **El runbook de incidentes** ([runbook](../docs/06-monitoring/runbook-incidentes.md)), con el aviso de brechas
+  del art. 33.2.
 
 **Huecos:**
-- `docs/06-monitoring/` está vacío: no hay alertas de seguridad, ni tablero, ni runbook de incidentes (HIG-140);
+- el runbook se probó con el simulacro de clave robada del 2026-12-09
+  ([registro](../docs/06-monitoring/incidentes/2026-12-09-simulacro-clave-robada.md)): el robo no avisa (HIG-259) y los
+  logs de claves no dicen qué clave ni qué cliente (HIG-260). Estos huecos y los que se encontraron al escribirlo
+  están en el [feedback loop](../docs/06-monitoring/feedback-loop.md#pendientes);
 - la auditoría por cliente, legible por el `cliente-admin`, es HIG-95 (RS14, RS25);
 - los eventos del bus sin datos personales siguen pendientes (RS19).
 

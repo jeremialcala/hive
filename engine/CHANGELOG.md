@@ -67,6 +67,20 @@ a este fichero está en `docs/03-implementation/repo-history.md`.
     - Gemma 4 E2B acierta el 84 %, con dos.
   - **Los casos y el script** están en `evaluacion/`, para medir otra vez al cambiar de modelo o de prompt.
 
+### Cambiado
+- **El LLM ya no copia la caché a la RAM en cada llamada** (HIG-254; `deploy/llm/docker-compose.yml`).
+  - **Qué pasaba:** Gemma 4 usa atención de ventana deslizante (SWA), y esa caché no se puede recortar. En cada
+    llamada que reutilizaba un slot, `llama-server` copiaba dos checkpoints de 200 MiB de la GPU a la RAM de la VM,
+    con la GPU parada. Costaba 0,35 s con un prompt de prueba y 1,3–3,6 s en producción, en cada una de las tres
+    llamadas de un mensaje.
+  - **El cambio:** `--swa-full` guarda la caché SWA entera, y la caché KV pasa a q8_0 para que quepa.
+  - **Lo medido el 2026-12-08:**
+    - reutilizar un slot cuesta 35–44 ms;
+    - un mensaje real pasa unos 3,2 s en el LLM, frente a 6–9 s antes;
+    - la VRAM sube de 19,4 a 20,7 GB, de 24,6;
+    - las respuestas a seis preguntas de prueba, a temperatura 0, salen iguales que en f16, salvo una con otras
+      palabras.
+
 ### Eliminado
 - **Los consumidores `MOTOR/notifier` y `MOTOR/coordinator-respuesta`** (HIG-148). Leían lo que proponía el de
   respuesta, antes del evaluador. Desde el evaluador (HIG-146), el notificador y el coordinador leen lo aprobado

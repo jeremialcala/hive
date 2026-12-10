@@ -111,12 +111,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: python
           queries: security-and-quality
 
-      - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:python
           # El SARIF también en disco, para poder decidir aquí. Sube igual a la pestaña Security, que es donde vive
@@ -179,15 +179,19 @@ jobs:
           path: sbom-${{ matrix.imagen }}.cdx.json
           if-no-files-found: error
 
-      # Todo lo CRITICAL y HIGH, con arreglo o sin él, a la pestaña Security y al resumen del job.
+      # Todo lo CRITICAL y HIGH, con arreglo o sin él, a la pestaña Security y al resumen del job. El repositorio va de
+      # solo lectura y el SARIF sale a informe/, el único sitio donde Trivy escribe. Hasta el 2026-12-09 lo escribía
+      # en /src, fallaba, y un `|| true` lo callaba: nunca llegó nada a la pestaña (HIG-257). Sin --exit-code, Trivy
+      # solo falla si no ha podido escanear, y eso tiene que romper el job.
       - name: Informe de la imagen
         run: |
+          mkdir -p informe
           trivy() {
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache/trivy" \
-              -v "$PWD:/src:ro" -w /src "$TRIVY" "$@"
+              -v "$PWD:/src:ro" -v "$PWD/informe:/informe" -w /src "$TRIVY" "$@"
           }
           trivy image --quiet --scanners vuln --severity CRITICAL,HIGH --ignorefile .trivyignore.yaml \
-            --format sarif --output "/src/trivy-${{ matrix.imagen }}.sarif" "hive-${{ matrix.imagen }}:scan" || true
+            --format sarif --output "/informe/trivy-${{ matrix.imagen }}.sarif" "hive-${{ matrix.imagen }}:scan"
           {
             echo "### hive-${{ matrix.imagen }}: CRITICAL y HIGH"
             echo '```'
@@ -196,10 +200,9 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
-        if: always() && hashFiles(format('trivy-{0}.sarif', matrix.imagen)) != ''
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
-          sarif_file: trivy-${{ matrix.imagen }}.sarif
+          sarif_file: informe/trivy-${{ matrix.imagen }}.sarif
           category: trivy-${{ matrix.imagen }}
 
       # El umbral (decisión de Jeremi del 2026-11-05): rompe con un CRITICAL o un HIGH que ya tiene versión

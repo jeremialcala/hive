@@ -295,6 +295,78 @@ def test_the_operator_lets_a_client_back_in(http, operator, register):
     assert http.get("/keys", headers=with_new.auth).status_code == 200
 
 
+# --- A token outlives its key for ten minutes, but not to write keys (HIG-258) -------------------------------------
+
+def test_a_token_whose_key_was_removed_cannot_add_a_key(http, operator, register):
+    """
+        Found in the stolen-key drill of 2026-12-09: with a token the stolen key got before it was removed, the
+        attacker registered a key of their own and was back in, with no end date.
+    """
+    caller = register("acme")
+    theirs = new_signing_key()
+    request = caller.adding(theirs)
+
+    http.delete(f"/clients/{caller.client_id}/keys/{caller.kid}", headers=operator.auth)
+    response = http.post("/keys", **request)
+
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"].endswith('error="invalid_token"')
+    assert get_client(caller.client_id).signingKeys == []
+
+
+def test_a_token_whose_key_was_removed_cannot_remove_a_key(http, operator, register):
+    caller = register("acme")
+    second = new_signing_key()
+    http.post("/keys", **caller.adding(second))
+    stolen = {"Authorization": f"DPoP {caller.access_token()}"}
+
+    http.delete(f"/clients/{caller.client_id}/keys/{caller.kid}", headers=operator.auth)
+    response = http.delete(f"/keys/{second['kid']}", headers=stolen)
+
+    assert response.status_code == 401
+    assert [key["kid"] for key in get_client(caller.client_id).signingKeys] == [second["kid"]]
+
+
+@pytest.mark.parametrize("method, path, body", [
+    ("POST", "/clients/{client_id}/keys", lambda: {"signingKey": public_part(new_signing_key())}),
+    ("POST", "/clients", lambda: registration("intruder")),
+    ("GET", "/clients", None),
+])
+def test_an_operator_token_whose_key_was_removed_cannot_use_the_registry(http, operator, method, path, body):
+    """The operator's key reaches the keys of every client: a token of it that is left over must not."""
+    stolen = {"Authorization": f"DPoP {operator.access_token()}"}
+
+    http.delete(f"/clients/{operator.client_id}/keys/{operator.kid}", headers=operator.auth)
+    response = http.request(method, path.format(client_id=operator.client_id), headers=stolen,
+                            json=body() if body else None)
+
+    assert response.status_code == 401
+    assert get_client(operator.client_id).signingKeys == []
+    assert Client.objects(name="intruder").count() == 0
+
+
+def test_a_token_whose_key_was_removed_still_reads_until_it_expires(http, operator, register):
+    """What is left of hole 1 of the runbook, on purpose: reading does not touch the database (ADR-0025)."""
+    caller = register("acme")
+    stolen = {"Authorization": f"DPoP {caller.access_token()}"}
+
+    http.delete(f"/clients/{caller.client_id}/keys/{caller.kid}", headers=operator.auth)
+
+    assert http.get("/keys", headers=stolen).status_code == 200
+
+
+def test_the_rejection_says_which_client_and_which_key(http, operator, register, caplog):
+    caller = register("acme")
+    request = caller.adding(new_signing_key())
+
+    http.delete(f"/clients/{caller.client_id}/keys/{caller.kid}", headers=operator.auth)
+    with caplog.at_level("WARNING"):
+        http.post("/keys", **request)
+
+    assert any(str(caller.client_id) in record.getMessage() and caller.kid in record.getMessage()
+               and record.levelname == "WARNING" for record in caplog.records)
+
+
 @pytest.mark.parametrize("client_id", ["11111111-1111-4111-8111-111111111111", "not-a-uuid"])
 def test_the_keys_of_a_client_that_does_not_exist_are_not_found(http, operator, client_id):
     added = http.post(f"/clients/{client_id}/keys", headers=operator.auth,
