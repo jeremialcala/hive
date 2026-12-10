@@ -1,6 +1,6 @@
 # Pinned by digest: python:3.12-slim is a moving tag, and the same line builds a different image on a different day.
 # To refresh it:  docker buildx imagetools inspect python:3.12-slim --format '{{.Manifest.Digest}}'
-FROM python:3.12-slim@sha256:4840d514c583a4d3d8cad3940e68dee6f0f6f3635c12fcd0a3d74c21a5b93a54
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 LABEL authors="Jeremi"
 
 # The image lags behind Debian: on 2026-11-16 even its newest build still had zlib1g with two HIGH already fixed in
