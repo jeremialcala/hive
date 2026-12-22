@@ -7,6 +7,13 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
 
 ## [Unreleased]
 
+### Corregido
+- **El SCA rompía todos los PR desde el 2026-12-22 sin que faltara nada en los locks.** Al publicarse libcst 1.10.0
+  (2026-12-18), que cambió su `requires-python`, la resolución `--universal` de `requirements-mutation.txt` la fija
+  dos veces, una para Python < 3.15 y otra para >= 3.15. La comprobación de `seguridad.yml` contaba esa segunda línea
+  como un paquete que el lock no fijaba. Ahora compara los nombres sin repetir; la diferencia de versión sigue saliendo
+  como aviso.
+
 ### Seguridad
 - **De 16 HIGH a 2 en las imágenes de Python** (gateway, motor y portal; HIG-265). La revisión del 2026-12-22 encontró
   153 alertas de Trivy abiertas en la pestaña Security, todas de paquetes de Debian 13.8 sin arreglo publicado: el
