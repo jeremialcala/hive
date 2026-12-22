@@ -29,9 +29,21 @@ COPY src/ ./
 COPY shared/ ./shared/
 
 # The app runs unprivileged and can only write the per-event keys under certs/.
+#
+# Then what the base brings and nothing runs once the image is built goes (HIG-265): the package manager (apt,
+# dpkg, debconf and the perl they need), util-linux and its libraries, systemd's, bash with ncurses and readline, and
+# sqlite. On 2026-12-22 they had 14 of the image's 16 HIGH, none with a fix in Debian. Python loses _sqlite3,
+# _curses and readline, which neither Hive nor its dependencies import (tests/unit/test_image_packages.py keeps it
+# so in Hive's code), and uuid works without _uuid. /bin/sh stays: it is dash. Left: glibc and libacl1 (coreutils).
 RUN useradd --system --uid 10001 --no-create-home app \
  && mkdir certs \
- && chown app certs
+ && chown app certs \
+ && dpkg --purge --force-remove-essential --force-remove-protected --force-depends \
+      apt libapt-pkg7.0 sqv debconf adduser init-system-helpers perl-base \
+      util-linux mount login bsdutils libmount1 libblkid1 libsmartcols1 liblastlog2-2 libuuid1 \
+      libsystemd0 libudev1 libsqlite3-0 \
+      bash libreadline8t64 readline-common libncursesw6 libtinfo6 ncurses-bin ncurses-base \
+      dpkg
 USER app
 
 EXPOSE 5002

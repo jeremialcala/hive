@@ -32,7 +32,15 @@ COPY portal/src/ ./src/
 COPY shared/ ./shared/
 
 # Without privileges, with the code read-only (root's). It writes nothing: the sessions are in Bifröst.
-RUN useradd --system --uid 10001 --no-create-home appuser
+#
+# Then what the base brings and nothing runs goes, as in the gateway's image, which says what and why (HIG-265).
+RUN useradd --system --uid 10001 --no-create-home appuser \
+ && dpkg --purge --force-remove-essential --force-remove-protected --force-depends \
+      apt libapt-pkg7.0 sqv debconf adduser init-system-helpers perl-base \
+      util-linux mount login bsdutils libmount1 libblkid1 libsmartcols1 liblastlog2-2 libuuid1 \
+      libsystemd0 libudev1 libsqlite3-0 \
+      bash libreadline8t64 readline-common libncursesw6 libtinfo6 ncurses-bin ncurses-base \
+      dpkg
 USER appuser
 
 EXPOSE 8080

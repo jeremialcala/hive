@@ -7,6 +7,23 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
 
 ## [Unreleased]
 
+### Seguridad
+- **De 16 HIGH a 2 en las imágenes de Python** (gateway, motor y portal; HIG-265). La revisión del 2026-12-22 encontró
+  153 alertas de Trivy abiertas en la pestaña Security, todas de paquetes de Debian 13.8 sin arreglo publicado: el
+  gate no las bloquea (`--ignore-unfixed`), pero las imágenes las llevaban. Ninguna está en algo que se ejecute:
+  - **Se purga en la última capa de root** lo que trae la base y nada usa en ejecución: el gestor de paquetes (apt,
+    dpkg, debconf, perl-base), util-linux y sus bibliotecas, libsystemd0 y libudev1, bash con ncurses y readline, y
+    sqlite. `/bin/sh` sigue siendo dash.
+  - **Quedan dos:** glibc (CVE-2026-146838, en la conversión CP1255, que solo usa la locale `yi_US`) y libacl1
+    (CVE-2026-54369, que necesita un proceso privilegiado sobre rutas del atacante), que coreutils necesita.
+  - **Python pierde** `_sqlite3`, `_curses` y `readline`, y `uuid` sigue sin `_uuid`. Se comprobó dentro de las tres
+    imágenes importando todas las distribuciones instaladas, y la e2e pasa con ellas.
+    `tests/unit/test_image_packages.py` vigila que las tres purguen lo mismo y que el código de Hive no importe esos
+    módulos.
+  - El resto, limpio: Dependabot sin alertas, `npm audit` de la documentación en 0, pip-audit de los ocho locks
+    limpio. La imagen de la documentación tenía busybox r32 con dos HIGH (CVE-2026-124747, CVE-2026-38754). Su
+    `apk upgrade` ya trae la r35, así que se corrige al reconstruirla en la próxima release.
+
 ## [0.23.0] - 2026-12-09
 
 ### Añadido
