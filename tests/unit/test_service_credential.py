@@ -499,9 +499,11 @@ def test_letting_the_engine_in_and_out_leaves_a_trace_that_production_keeps(http
     let_in(http, operator, acme.client_id, engine)
     http.delete(f"/clients/{acme.client_id}/service-keys/{engine.kid}", headers=operator.auth)
 
-    kept = [record.getMessage() for record in caplog.records if record.levelno >= logging.WARNING]
+    # The operator's access token leaves its own warning (HIG-260): not part of letting the engine in.
+    kept = [record.getMessage() for record in caplog.records if record.levelno >= logging.WARNING
+            and not record.getMessage().startswith("Access token for client")]
     assert kept == [f"Service key {engine.kid} of worker notifier added to client {acme.client_id}",
-                    f"Service key removed from client {acme.client_id}"]
+                    f"Service key {engine.kid} removed from client {acme.client_id}"]
 
 
 # --- The last turns of a conversation, for the coordinator (RF15) ------------------------------------------------

@@ -81,7 +81,9 @@ def ctr_register_client(request: ClientRequest, gateway_keys: GatewayKeys) -> Re
         client = register_client(request.name, key)
     except Conflict as e:
         raise _conflict(e) from None
-    log.info(f"Client registered: {client.uuid}")
+    # A warning, so that it is kept at the level production logs at (HIG-260): a client the operator did not mean to
+    # register is a way in.
+    log.warning(f"Client {client.uuid} registered with signing key {key['kid']}")
     return ResponseData(data={**client_info(client), "gateway": gateway_info(gateway_keys)})
 
 
@@ -108,12 +110,16 @@ def ctr_own_client(client_id) -> ResponseData:
     return ResponseData(data={"uuid": str(client.uuid), "name": client.name})
 
 
-def ctr_add_own_signing_key(principal: Principal, request: OwnedKeyRequest) -> ResponseData:
+def ctr_add_own_signing_key(principal: Principal, request: OwnedKeyRequest, noted: dict) -> ResponseData:
     """
         A client adds a key of its own: besides a token signed with a key it has, it proves it holds the new one.
         The operator adds keys without it (ctr_add_signing_key): it is who lets a client back in.
+
+        `noted` gets the kid of the key, for the entry of the audit (HIG-260): the request's address does not carry
+        it.
     """
     key = _validated(request)
+    noted["kid"] = key["kid"]
     try:
         verify_key_proof(request.proof, key, principal.client_id, settings.gateway_audience, principal.jti,
                          time.time())
@@ -128,8 +134,10 @@ def ctr_add_own_signing_key(principal: Principal, request: OwnedKeyRequest) -> R
     return _add_signing_key(principal.client_id, key)
 
 
-def ctr_add_signing_key(client_id, request: SigningKeyRequest) -> ResponseData:
-    return _add_signing_key(client_id, _validated(request))
+def ctr_add_signing_key(client_id, request: SigningKeyRequest, noted: dict) -> ResponseData:
+    key = _validated(request)
+    noted["kid"] = key["kid"]
+    return _add_signing_key(client_id, key)
 
 
 def _add_signing_key(client_id, key: dict) -> ResponseData:
@@ -145,20 +153,29 @@ def _add_signing_key(client_id, key: dict) -> ResponseData:
     return ResponseData(data=client_info(client))
 
 
+def _stored_kid(keys: list, kid: str) -> str:
+    """
+        The kid of the log of a removal (HIG-260): the one stored under the kid that came in the address, the
+        thumbprint the gateway wrote when the key was added; never the text the caller sent.
+    """
+    return next((known["kid"] for known in keys if known.get("kid") == kid), "?")
+
+
 def ctr_remove_signing_key(client_id, kid: str, keep_one: bool) -> ResponseData:
     try:
+        removed = _stored_kid(get_client(client_id).signingKeys, kid)
         client = remove_signing_key(client_id, kid, keep_one=keep_one)
     except NotFound:
         raise _not_found() from None
     except Conflict as e:
         raise _conflict(e) from None
-    # Without the kid: it is what the caller sent. Which keys are left is in the answer.
-    log.warning(f"Signing key removed from client {client.uuid}")
+    log.warning(f"Signing key {removed} removed from client {client.uuid}")
     return ResponseData(data=client_info(client))
 
 
-def ctr_add_service_key(client_id, request: ServiceKeyRequest) -> ResponseData:
+def ctr_add_service_key(client_id, request: ServiceKeyRequest, noted: dict) -> ResponseData:
     key = _validated(request)
+    noted["kid"] = key["kid"]
     try:
         client = add_service_key(client_id, key, request.worker)
     except NotFound:
@@ -175,10 +192,11 @@ def ctr_add_service_key(client_id, request: ServiceKeyRequest) -> ResponseData:
 
 def ctr_remove_service_key(client_id, kid: str) -> ResponseData:
     try:
+        removed = _stored_kid(get_client(client_id).serviceKeys, kid)
         client = remove_service_key(client_id, kid)
     except NotFound:
         raise _not_found() from None
-    log.warning(f"Service key removed from client {client.uuid}")
+    log.warning(f"Service key {removed} removed from client {client.uuid}")
     return ResponseData(data=client_info(client))
 
 

@@ -15,6 +15,19 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
   como aviso.
 
 ### Seguridad
+- **Los logs y la auditoría de las claves dicen qué clave y qué cliente** (HIG-260, del simulacro de clave robada del
+  2026-12-09). Buscando la evidencia en Loki y en `GET /audit` faltaban datos para reconstruir lo que hizo la clave:
+  - **La baja de una clave** de firma o de servicio lleva su `kid`: el que estaba guardado, el que el gateway calculó
+    al darla de alta, nunca el texto que llegó en la dirección.
+  - **Los rechazos de `/oauth/token` dicen el cliente** cuando la aserción traía un `iss` con forma de UUID: «Rejected
+    a request for an access token of client …». Es el que dice la aserción, sin comprobar que exista, y se escribe
+    como UUID, así que nada más de la aserción llega al log. El contador de seguridad los sigue contando igual.
+  - **El alta de un cliente y cada token que emite una clave pasan a `WARNING`**, el nivel que guarda producción. Los
+    tokens son el único rastro del uso de una clave que solo lee. Los acota el cupo de tokens por clave y hora.
+  - **La auditoría de `POST /keys`** (y de las altas de claves del operador) guarda en `resource.kid` la clave que se
+    añadió, también si se rechazó. `GET /audit?resource=` acepta un `kid` además de un UUID.
+  - La prueba de contrato del contador (`tests/unit/test_hive_seguridad.py`) fija las frases nuevas y comprueba ahora
+    que el ruido que no se cuenta también sale del código. Eso destapó una frase desfasada de los tokens de Meta.
 - **De 16 HIGH a 2 en las imágenes de Python** (gateway, motor y portal; HIG-265). La revisión del 2026-12-22 encontró
   153 alertas de Trivy abiertas en la pestaña Security, todas de paquetes de Debian 13.8 sin arreglo publicado: el
   gate no las bloquea (`--ignore-unfixed`), pero las imágenes las llevaban. Ninguna está en algo que se ejecute:

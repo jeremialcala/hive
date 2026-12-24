@@ -223,6 +223,53 @@ def test_a_client_cannot_remove_its_last_key(http, register):
     assert http.get("/keys", headers=caller.auth).status_code == 200
 
 
+def warnings(caplog, start: str) -> list[str]:
+    return [record.getMessage() for record in caplog.records
+            if record.levelname == "WARNING" and record.getMessage().startswith(start)]
+
+
+def test_each_change_of_keys_leaves_a_warning_with_the_key_and_the_client(http, operator, register, caplog):
+    """HIG-260: production logs from WARNING up, and these lines are how a key nobody recognises is traced."""
+    caller = register("acme")
+    new = new_signing_key()
+    with_new = Caller(get_client(caller.client_id), new)
+    with_new.kid = new["kid"]
+    by_operator = new_signing_key()
+
+    with caplog.at_level("WARNING"):
+        answers = [http.post("/keys", **caller.adding(new)),
+                   http.delete(f"/keys/{caller.kid}", headers=with_new.auth),
+                   http.post(f"/clients/{caller.client_id}/keys", headers=operator.auth,
+                             json={"signingKey": public_part(by_operator)}),
+                   http.delete(f"/clients/{caller.client_id}/keys/{new['kid']}", headers=operator.auth)]
+
+    assert [answer.status_code for answer in answers] == [200, 200, 200, 200]
+    assert warnings(caplog, "Signing key") == [
+        f"Signing key {new['kid']} added to client {caller.client_id}",
+        f"Signing key {caller.kid} removed from client {caller.client_id}",
+        f"Signing key {by_operator['kid']} added to client {caller.client_id}",
+        f"Signing key {new['kid']} removed from client {caller.client_id}"]
+
+
+def test_a_key_that_was_not_removed_is_not_written(http, register, caplog):
+    caller = register("acme")
+
+    with caplog.at_level("WARNING"):
+        http.delete("/keys/unknown-kid", headers=caller.auth)
+        http.delete(f"/keys/{caller.kid}", headers=caller.auth)
+
+    assert warnings(caplog, "Signing key") == []
+
+
+def test_registering_a_client_is_a_warning_with_the_client_and_its_key(http, operator, caplog):
+    key = new_signing_key()
+
+    with caplog.at_level("WARNING"):
+        data = http.post("/clients", headers=operator.auth, json=registration("acme", key)).json()["data"]
+
+    assert warnings(caplog, "Client") == [f"Client {data['uuid']} registered with signing key {key['kid']}"]
+
+
 def test_removing_a_key_that_is_not_there_is_not_found(http, register):
     caller = register("acme")
 

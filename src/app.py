@@ -260,12 +260,22 @@ async def audit(request: Request, call_next):
     if response.status_code == status.HTTP_429_TOO_MANY_REQUESTS:
         return response
     entry = entry_for(getattr(request.state, "principal", None), request.method, request.scope.get("route"),
-                      request.scope.get("path_params"), response.status_code)
+                      request.scope.get("path_params"), response.status_code,
+                      getattr(request.state, "noted_for_audit", None))
     if entry is not None:
         tasks = BackgroundTasks([response.background] if response.background else [])
         tasks.add_task(write_entry, entry)
         response.background = tasks
     return response
+
+
+def _noted_for_audit(request: Request) -> dict:
+    """
+        Where a route notes what its entry of the audit is about when the address does not say it, as the kid of a
+        key that came in the body (HIG-260). Noted before anything can fail, so a failed request carries it too.
+    """
+    request.state.noted_for_audit = {}
+    return request.state.noted_for_audit
 
 
 def _oauth_error(code: int, error: str) -> JSONResponse:
@@ -397,10 +407,12 @@ async def _token_answer(request: Request) -> JSONResponse:
         token, lifetime, caller = await run_in_threadpool(exchange, form["client_assertion"], GATEWAY_KEYS,
                                                           settings.gateway_audience, jkt)
     except dpop.InvalidProof as e:
-        log.warning(f"Rejected a request for an access token: {e}")
+        # Whose the assertion said it was, when it said one (HIG-260): the runbook tells a stolen key from a scan by
+        # it. The same below.
+        log.warning(f"Rejected a request for an access token{e.of_client}: {e}")
         return _oauth_error(status.HTTP_400_BAD_REQUEST, "invalid_dpop_proof")
     except InvalidToken as e:
-        log.warning(f"Rejected a request for an access token: {e}")
+        log.warning(f"Rejected a request for an access token{e.of_client}: {e}")
         return _oauth_error(status.HTTP_401_UNAUTHORIZED, "invalid_client")
     # The assertion is good and spent; the token it was exchanged for is only handed over if the key has room.
     refusal = token_limits.LIMITS.issue(caller.client_id, caller.kid)
@@ -408,7 +420,9 @@ async def _token_answer(request: Request) -> JSONResponse:
         log.warning(f"Turned away a request for an access token: client {caller.client_id}, key {caller.kid} got "
                     f"its share of tokens this hour")
         return _too_many(refusal.retry_after)
-    log.info(f"Access token for client {caller.client_id}, key {caller.kid}, worker {caller.worker_name}")
+    # A warning, so that it is kept at the level production logs at (HIG-260): it is the only trace of what a key
+    # did that only read, the audit keeps writes. The share of tokens per key and hour bounds how many there are.
+    log.warning(f"Access token for client {caller.client_id}, key {caller.kid}, worker {caller.worker_name}")
     return JSONResponse(status_code=status.HTTP_200_OK, headers=NO_STORE,
                         content={"access_token": token, "token_type": "DPoP", "expires_in": lifetime})
 
@@ -1019,9 +1033,9 @@ def get_audit(since: str | None = None, until: str | None = None, category: str 
     """
         The audit of the client (RF18): what its people and its credentials did, the reads of personal data and what
         the response engine read, newest first, for 12 months. Only identifiers. Filters: `since` and `until` (UTC),
-        `category` (config, people, keys, sends, data, engine), `actor`, `action`, `resource` (an id) and `result` (ok,
-        denied, failed). `format=csv` gives what matches as CSV, the newest 50,000 at most (X-Audit-Truncated says
-        when there were more). For the cliente-admin; not the cliente-analista.
+        `category` (config, people, keys, sends, data, engine), `actor`, `action`, `resource` (an id, or the kid of a
+        key) and `result` (ok, denied, failed). `format=csv` gives what matches as CSV, the newest 50,000 at most
+        (X-Audit-Truncated says when there were more). For the cliente-admin; not the cliente-analista.
     """
     if format not in ("json", "csv"):
         return JSONResponse(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -1035,12 +1049,12 @@ def list_my_keys(principal: Principal = Depends(get_principal)):
 
 
 @app.post(path="/keys", tags=["Clients"], response_model=ResponseData)
-def add_my_key(key: OwnedKeyRequest, principal: Principal = Depends(require_live_key)):
+def add_my_key(key: OwnedKeyRequest, request: Request, principal: Principal = Depends(require_live_key)):
     """
         A client registers a second public key to rotate: both work until it removes the old one. The new key
         signs a proof for the token of this same request, so nobody registers a key they cannot sign with.
     """
-    return ctr_add_own_signing_key(principal, key)
+    return ctr_add_own_signing_key(principal, key, _noted_for_audit(request))
 
 
 @app.delete(path="/keys/{kid}", tags=["Clients"], response_model=ResponseData)
@@ -1073,12 +1087,14 @@ async def delete_client(client_id: str, _operator: Principal = Depends(require_o
 
 
 @app.post(path="/clients/{client_id}/keys", tags=["Clients"], response_model=ResponseData)
-def add_client_key(client_id: str, key: SigningKeyRequest, _operator: Principal = Depends(require_operator)):
-    return ctr_add_signing_key(client_id, key)
+def add_client_key(client_id: str, key: SigningKeyRequest, request: Request,
+                   _operator: Principal = Depends(require_operator)):
+    return ctr_add_signing_key(client_id, key, _noted_for_audit(request))
 
 
 @app.post(path="/clients/{client_id}/service-keys", tags=["Clients"], response_model=ResponseData)
-def add_service_key(client_id: str, key: ServiceKeyRequest, _operator: Principal = Depends(require_operator)):
+def add_service_key(client_id: str, key: ServiceKeyRequest, request: Request,
+                    _operator: Principal = Depends(require_operator)):
     """
         The operator lets a worker of the response engine act for a client: it registers the public key that
         worker signs with for that client. With it the worker reaches the chatbots of that client and of nobody
@@ -1086,7 +1102,7 @@ def add_service_key(client_id: str, key: ServiceKeyRequest, _operator: Principal
         the tools and the last turns; the classifier, the responder and the evaluator, the rules; the link,
         the tools. Two keys at most per worker and client, to rotate without a gap.
     """
-    return ctr_add_service_key(client_id, key)
+    return ctr_add_service_key(client_id, key, _noted_for_audit(request))
 
 
 @app.delete(path="/clients/{client_id}/service-keys/{kid}", tags=["Clients"], response_model=ResponseData)

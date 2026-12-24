@@ -91,10 +91,10 @@ def exchange(assertion: str | None, gateway_keys: GatewayKeys, audience: str,
 
     claims = verify(assertion, gateway_keys, audience, signing_key, time.time())
     if dpop.thumbprint(signer["key"]) != proof_jkt:
-        raise dpop.InvalidProof("signed with a key other than the assertion's")
+        raise dpop.InvalidProof("signed with a key other than the assertion's", claims.client_id)
     # Last, and only for an assertion that was valid: a forged one must not be able to burn somebody's jti.
     if not remember_token(claims.client_id, claims.jti, claims.expires_at):
-        raise InvalidToken("assertion already used")
+        raise InvalidToken("assertion already used", claims.client_id)
     caller = Principal(client_id=claims.client_id, role=signer["role"], kid=signer["key"]["kid"], jti=claims.jti,
                        worker=signer["worker"])
     token, lifetime = issue(gateway_keys, audience, caller.client_id, caller.role, caller.worker, caller.kid,
