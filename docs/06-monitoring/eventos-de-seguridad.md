@@ -86,11 +86,18 @@ sin avisar. Las pruebas de conteo corren con un docker de mentira, en Linux.
 Como root, desde el repositorio:
 
 ```sh
-ssh nidavellir 'sudo install -m 0755 /dev/stdin /usr/local/sbin/hive-seguridad.sh' < deploy/seguridad/hive-seguridad.sh
-ssh nidavellir 'sudo install -m 0644 /dev/stdin /etc/systemd/system/hive-seguridad.service' < deploy/seguridad/hive-seguridad.service
-ssh nidavellir 'sudo install -m 0644 /dev/stdin /etc/systemd/system/hive-seguridad.timer' < deploy/seguridad/hive-seguridad.timer
+# instalar <modo> <destino> < <fichero>: copia el fichero a nidavellir y lo instala como root.
+instalar() { ssh nidavellir "t=\$(mktemp) && cat > \"\$t\" && sudo install -m $1 \"\$t\" $2; r=\$?; rm -f \"\$t\"; exit \$r"; }
+instalar 0755 /usr/local/sbin/hive-seguridad.sh < deploy/seguridad/hive-seguridad.sh
+instalar 0644 /etc/systemd/system/hive-seguridad.service < deploy/seguridad/hive-seguridad.service
+instalar 0644 /etc/systemd/system/hive-seguridad.timer < deploy/seguridad/hive-seguridad.timer
 ssh nidavellir 'sudo systemctl daemon-reload && sudo systemctl enable --now hive-seguridad.timer'
 ```
+
+**No con `sudo install /dev/stdin`:** el `install` de nidavellir es el de uutils (0.10.0, Ubuntu), que con `/dev/stdin`
+como origen falla si el destino ya existe («install: No such file or directory»). La primera instalación funcionó;
+la del 2026-12-24, para HIG-259, no. Por eso se copia antes a un fichero temporal. Para actualizar solo el script
+bastan la función y su primera llamada: el timer usa el script nuevo en la pasada siguiente.
 
 Para comprobarlo, `systemctl list-timers hive-seguridad.timer` y `cat /var/lib/yggdrasil-thor/hive_seguridad.prom`.
 Si falla, el motivo está en `journalctl -u hive-seguridad`.
