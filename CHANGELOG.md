@@ -17,8 +17,8 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
 ### Seguridad
 - **Los logs y la auditoría de las claves dicen qué clave y qué cliente** (HIG-260, del simulacro de clave robada del
   2026-12-09). Buscando la evidencia en Loki y en `GET /audit` faltaban datos para reconstruir lo que hizo la clave:
-  - **La baja de una clave** de firma o de servicio lleva su `kid`. Solo se escribe tras encontrarla, así que es el
-    que el gateway calculó al darla de alta, no un texto del llamante.
+  - **La baja de una clave** de firma o de servicio lleva su `kid`: el que estaba guardado, el que el gateway calculó
+    al darla de alta, nunca el texto que llegó en la dirección.
   - **Los rechazos de `/oauth/token` dicen el cliente** cuando la aserción traía un `iss` con forma de UUID: «Rejected
     a request for an access token of client …». Es el que dice la aserción, sin comprobar que exista, y se escribe
     como UUID, así que nada más de la aserción llega al log. El contador de seguridad los sigue contando igual.

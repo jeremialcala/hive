@@ -153,16 +153,23 @@ def _add_signing_key(client_id, key: dict) -> ResponseData:
     return ResponseData(data=client_info(client))
 
 
+def _stored_kid(keys: list, kid: str) -> str:
+    """
+        The kid of the log of a removal (HIG-260): the one stored under the kid that came in the address, the
+        thumbprint the gateway wrote when the key was added; never the text the caller sent.
+    """
+    return next((known["kid"] for known in keys if known.get("kid") == kid), "?")
+
+
 def ctr_remove_signing_key(client_id, kid: str, keep_one: bool) -> ResponseData:
     try:
+        removed = _stored_kid(get_client(client_id).signingKeys, kid)
         client = remove_signing_key(client_id, kid, keep_one=keep_one)
     except NotFound:
         raise _not_found() from None
     except Conflict as e:
         raise _conflict(e) from None
-    # The kid is what the caller sent, but only after a key of the client was found under it: it is the thumbprint
-    # the gateway wrote when the key was added (HIG-260).
-    log.warning(f"Signing key {kid} removed from client {client.uuid}")
+    log.warning(f"Signing key {removed} removed from client {client.uuid}")
     return ResponseData(data=client_info(client))
 
 
@@ -185,11 +192,11 @@ def ctr_add_service_key(client_id, request: ServiceKeyRequest, noted: dict) -> R
 
 def ctr_remove_service_key(client_id, kid: str) -> ResponseData:
     try:
+        removed = _stored_kid(get_client(client_id).serviceKeys, kid)
         client = remove_service_key(client_id, kid)
     except NotFound:
         raise _not_found() from None
-    # As with a signing key: the kid is one the client had (HIG-260).
-    log.warning(f"Service key {kid} removed from client {client.uuid}")
+    log.warning(f"Service key {removed} removed from client {client.uuid}")
     return ResponseData(data=client_info(client))
 
 

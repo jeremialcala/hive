@@ -237,13 +237,13 @@ def test_each_change_of_keys_leaves_a_warning_with_the_key_and_the_client(http, 
     by_operator = new_signing_key()
 
     with caplog.at_level("WARNING"):
-        assert http.post("/keys", **caller.adding(new)).status_code == 200
-        assert http.delete(f"/keys/{caller.kid}", headers=with_new.auth).status_code == 200
-        assert http.post(f"/clients/{caller.client_id}/keys", headers=operator.auth,
-                         json={"signingKey": public_part(by_operator)}).status_code == 200
-        assert http.delete(f"/clients/{caller.client_id}/keys/{new['kid']}",
-                           headers=operator.auth).status_code == 200
+        answers = [http.post("/keys", **caller.adding(new)),
+                   http.delete(f"/keys/{caller.kid}", headers=with_new.auth),
+                   http.post(f"/clients/{caller.client_id}/keys", headers=operator.auth,
+                             json={"signingKey": public_part(by_operator)}),
+                   http.delete(f"/clients/{caller.client_id}/keys/{new['kid']}", headers=operator.auth)]
 
+    assert [answer.status_code for answer in answers] == [200, 200, 200, 200]
     assert warnings(caplog, "Signing key") == [
         f"Signing key {new['kid']} added to client {caller.client_id}",
         f"Signing key {caller.kid} removed from client {caller.client_id}",
