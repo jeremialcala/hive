@@ -35,7 +35,20 @@ class InvalidToken(Exception):
     """
         Why a token was turned away. The reasons are fixed texts written here, never anything taken from the
         token, so they can go to the log; the caller answers 401 whichever it was.
+
+        `client_id` is the client the token said it came from, when it said one that reads as a UUID (HIG-260): the
+        log can say whose the rejections are. It is what the token claims, not a client known to exist, and it is
+        written back as a UUID, so nothing else the token carried reaches the log.
     """
+
+    def __init__(self, reason: str, client_id: UUID | None = None):
+        super().__init__(reason)
+        self.client_id = client_id
+
+    @property
+    def of_client(self) -> str:
+        """« of client <uuid>», or nothing: to write right after what was rejected."""
+        return f" of client {self.client_id}" if self.client_id is not None else ""
 
 
 @dataclass(frozen=True)
@@ -141,6 +154,16 @@ def verify(raw: str, gateway_keys: GatewayKeys, audience: str,
         client_id = UUID(issuer)
     except (ValueError, TypeError, AttributeError):
         raise InvalidToken("no issuer") from None
+    try:
+        return _verify_from(signed, header, client_id, audience, signing_key, now)
+    except InvalidToken as e:
+        # From here on, the rejection says whose the token said it was.
+        e.client_id = client_id
+        raise
+
+
+def _verify_from(signed, header: dict, client_id: UUID, audience: str,
+                 signing_key: Callable[[UUID, str], dict | None], now: float) -> Claims:
     kid = header.get("kid")
     public = signing_key(client_id, kid) if isinstance(kid, str) else None
     if public is None:

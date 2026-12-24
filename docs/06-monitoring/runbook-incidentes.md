@@ -85,10 +85,16 @@ Con ella se piden tokens de acceso en `/oauth/token` (aserción `private_key_jwt
    casi 8 min.
 
 **Evidencia:**
-- **En Loki:** el alta de una clave deja un `WARNING` con su `kid`. La baja también lo deja, pero sin el `kid`. Los
-  rechazos dicen el motivo, pero no el cliente (HIG-260).
-- **La auditoría del cliente** (`GET /audit`, categoría `keys`) registra cada `POST /keys` y la clave que lo hizo:
-  ahí se ve qué hizo la clave robada. Los tokens que emitió y lo que leyó con ellos no quedan en ningún sitio.
+- **En Loki** (HIG-260), todo con `WARNING`, que es lo que guarda producción:
+  - el alta y la baja de una clave, con su `kid` y el cliente, y el alta de un cliente, con su primera clave;
+  - cada token que emite una clave: «Access token for client …, key …». Es el único rastro de cuándo y cuántas veces
+    se usó la clave robada;
+  - los rechazos de `/oauth/token`, con el motivo y, si la aserción traía un `iss` con forma de UUID, el cliente. Es el
+    que dice la aserción, exista o no: muchos rechazos de un mismo cliente apuntan a una clave suya, y muchos
+    clientes distintos o ninguno, a un barrido.
+- **La auditoría del cliente** (`GET /audit`, categoría `keys`) registra cada `POST /keys`, la clave que lo hizo
+  (`actor`) y la que añadió (`resource.kid`), también si se rechazó. `GET /audit?resource=<kid>` da las entradas de
+  una clave. Lo que leyó con sus tokens no queda en ningún sitio: solo cuándo los pidió, en Loki.
 
 Ver [buscar la evidencia](#buscar-la-evidencia).
 
@@ -176,7 +182,10 @@ En Odín, Explore con el datasource **Loki** (90 días de logs). Algunas consult
 | Qué | LogQL |
 |---|---|
 | Altas y bajas de claves de clientes y workers | `{host="nidavellir", contenedor="hive-api"} \|~ "(Signing\|Service) key .*(added to\|removed from) client"` |
+| Altas de clientes | `{contenedor="hive-api"} \|~ "Client .* registered with signing key"` |
 | Rechazos y frenos de `/oauth/token` | `{contenedor="hive-api"} \|~ "(Rejected\|Turned away) a request for an access token"` |
+| Rechazos que dicen ser de un cliente | `{contenedor="hive-api"} \|= "Rejected a request for an access token of client <client_id>"` |
+| Tokens que pidió una clave (HIG-260) | `{contenedor="hive-api"} \|= "Access token for client <client_id>, key <kid>"` |
 | Bots que cambian de estado | `{host="nidavellir"} \|= "Chatbot " \|= " is now "` |
 | Avisos falsos al webhook | `{contenedor="hive-webhook"} \|= "Rejected webhook"` |
 | Un token de una clave ya quitada que intenta escribir claves (HIG-258) | `{contenedor="hive-api"} \|= "is no longer registered"` |

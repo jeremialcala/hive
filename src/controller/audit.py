@@ -47,6 +47,8 @@ SENSITIVE_READS = {("GET", "/chat/{bot_id}/contacts/{contact_id}/conversation"),
 READS_BY_POST = {("POST", "/contacts/search")}
 # What a parameter of an address may be to be kept: an id, a number, a key's name. Anything else is "?".
 SAFE = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
+# The kid of a key: its thumbprint, SHA-256 in base64url (RFC 7638), as the gateway writes it.
+KID = re.compile(r"^[A-Za-z0-9_-]{43}$")
 ROUTES_OF = {
     "people": ("/people",),
     "keys": ("/keys", "/clients/{client_id}/keys", "/clients/{client_id}/service-keys",
@@ -94,16 +96,19 @@ def _kind(principal: Principal) -> str:
     return "person" if principal.is_person else "machine"
 
 
-def entry_for(principal: Principal | None, method: str, route, path_params: dict, code: int) -> AuditEntry | None:
+def entry_for(principal: Principal | None, method: str, route, path_params: dict, code: int,
+              noted: dict | None = None) -> AuditEntry | None:
     """
         The entry a request leaves, or None if it leaves none: one without a principal (not authenticated, or the
-        health check), or one the audit does not keep.
+        health check), or one the audit does not keep. `noted` is what the route noted the request is about when its
+        address does not say it, as the kid of a key that came in the body (HIG-260); the address wins a clash.
     """
     template = getattr(route, "path", None)
     if principal is None or template is None or not _kept(method, template, principal):
         return None
     now = datetime.now(timezone.utc)
-    resource = {name: str(value) if SAFE.match(str(value)) else "?" for name, value in (path_params or {}).items()}
+    resource = {name: str(value) if SAFE.match(str(value)) else "?"
+                for name, value in {**(noted or {}), **(path_params or {})}.items()}
     return AuditEntry(
         id=str(uuid4()), clientId=principal.client_id, at=now, actor=principal.actor, actorKind=_kind(principal),
         worker=principal.worker.value if principal.worker else None, action=getattr(route, "name", "") or template,
@@ -164,7 +169,9 @@ def ctr_audit(repo: TenantRepository, since: str | None, until: str | None, cate
         try:
             resource = str(UUID(resource))
         except ValueError:
-            return answer(status.HTTP_422_UNPROCESSABLE_ENTITY, "resource is the id of a resource")
+            # Or a key, by its kid (HIG-260): the entries of the keys say which one they are about.
+            if not KID.match(resource):
+                return answer(status.HTTP_422_UNPROCESSABLE_ENTITY, "resource is the id of a resource or a kid")
     total, found = repo.audit(start, end, category, actor, action, resource, result,
                               0 if as_csv else max(offset, 0), MAX_CSV if as_csv else max(1, min(limit, MAX_PAGE)))
     entries = [{**entry.info(), "at": as_utc(entry.at)} for entry in found]
