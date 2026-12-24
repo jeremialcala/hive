@@ -29,6 +29,7 @@ MOTOR="hive-classifier hive-coordinator hive-responder hive-evaluator hive-notif
 EVENTOS="token_rechazado;hive-api;Rejected (a request|an exchange) for an access token
 token_frenado;hive-api;Turned away (a request|an exchange) for an access token
 ruta_denegada;hive-api;was denied (a route|an operator endpoint|sending a text)
+clave_anadida;hive-api;Signing key [^ ]+ added to client
 firma_webhook;hive-webhook;Rejected webhook for chatbot
 verificacion_webhook;hive-webhook;Rejected webhook verification for chatbot
 bot_err;$GATEWAY;Chatbot [^ ]+ of client [^ ]+ is now ERR

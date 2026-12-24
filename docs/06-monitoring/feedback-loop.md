@@ -76,7 +76,7 @@ Los [huecos conocidos](runbook-incidentes.md#huecos-conocidos) del runbook de in
 | Las acciones del operador no van a la auditoría del cliente | 01 | RF20, la auditoría de la plataforma (HIG-109) |
 | Sin procedimiento para Zitadel, Bifröst, Hermod ni la clave de un worker | 05 | Sus procedimientos, en `deploy/idp` y en los repos de Bifröst y de Hermod |
 | Los respaldos guardan la clave de datos envuelta | 02 | Decidido en la ADR-0014 (caducan a los 365 días). Se revisa con el primer cliente externo |
-| El robo de una clave no avisa (simulacro) | 06 | HIG-259: una alerta cuando un cliente añade una clave |
+| ~~El robo de una clave no avisa (simulacro)~~ | 06 | Hecho en HIG-259: `HiveClaveAnadida` avisa de cada clave de firma añadida. Usarla sin añadir otra sigue sin avisar (hueco 9 del runbook) |
 | ~~Los logs de claves no dicen qué clave ni qué cliente, y el alta de un cliente es `INFO` (simulacro)~~ | 03 | Hecho en HIG-260: `kid` y cliente en las altas y bajas, cliente en los rechazos de `/oauth/token`, alta de cliente y tokens emitidos en `WARNING`, y el `kid` añadido en la auditoría |
 
 ### Del monitoreo

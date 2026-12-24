@@ -39,6 +39,7 @@ secreto en un PR que gitleaks detecta) o por una revisión que encuentra algo ra
 |---|---|
 | `HiveTokenRechazosRepetidos`, `HiveTokenFrenado` | [A](#a-la-clave-de-firma-de-un-cliente-robada), si los rechazos son de un cliente concreto; si son muchos orígenes, es un intento de entrar y se vigila |
 | `HiveRutasDenegadas` | [A](#a-la-clave-de-firma-de-un-cliente-robada) o [D](#d-la-cuenta-de-una-persona-comprometida): alguien prueba lo que su rol no le deja |
+| `HiveClaveAnadida` | [A](#a-la-clave-de-firma-de-un-cliente-robada), si ni el cliente ni el operador la reconocen. La línea «Signing key … added to client …» de Loki dice cuál; la auditoría del cliente, qué clave la añadió |
 | `HiveWebhookRechazado` | [B](#b-el-token-de-meta-de-un-bot-filtrado), si alguien conoce la URL y el `verifyToken` de un bot |
 | `HiveBotEnError` | [B](#b-el-token-de-meta-de-un-bot-filtrado): Meta anuló el token, quizá porque se filtró |
 | `HiveSLOQuemaRapida`, `HiveDependenciaFallando`, `BifrostCaido`, `AndvariSellado`, `ServicioDeHostCaido` | [F](#f-hive-caído-o-degradado) |
@@ -268,8 +269,9 @@ Lo que hoy no se puede hacer, encontrado al escribir este runbook. Están en el 
    que caducan, a los 365 días (ADR-0014).
 8. ~~**Un token sobrevive a su clave también para escribir.**~~ Encontrado en el simulacro y corregido en HIG-258:
    ya solo lee, hasta que caduca (hueco 1).
-9. **El robo de una clave no avisa:** ni usarla ni añadir otra con ella dispara una alerta. Solo avisan los
-   reintentos con claves ya quitadas (HIG-259). Encontrado en el simulacro.
+9. **Usar una clave robada no avisa,** si el atacante no hace nada más: sus tokens quedan en Loki (HIG-260), pero
+   no hay alerta. ~~Añadir otra con ella tampoco avisaba~~: desde HIG-259 avisa `HiveClaveAnadida`. Encontrado en el
+   simulacro.
 
 ## El simulacro
 

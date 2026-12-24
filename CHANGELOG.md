@@ -15,6 +15,12 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
   como aviso.
 
 ### Seguridad
+- **Añadir una clave de firma avisa** (HIG-259, del simulacro de clave robada del 2026-12-09, donde el atacante
+  añadió una suya sin que nada avisara). El contador de seguridad cuenta un evento nuevo, `clave_anadida`, sobre el
+  `WARNING` «Signing key … added to client …», tanto si la añade el cliente con `POST /keys` como si lo hace el
+  operador. La alerta `HiveClaveAnadida` es de Yggdrasil. Las claves del motor y el alta de un cliente no cuentan:
+  la prueba de contrato las fija como ruido. Hay que reinstalar `hive-seguridad.sh` en nidavellir
+  ([instalar](docs/06-monitoring/eventos-de-seguridad.md#instalar-en-nidavellir)).
 - **Los logs y la auditoría de las claves dicen qué clave y qué cliente** (HIG-260, del simulacro de clave robada del
   2026-12-09). Buscando la evidencia en Loki y en `GET /audit` faltaban datos para reconstruir lo que hizo la clave:
   - **La baja de una clave** de firma o de servicio lleva su `kid`: el que estaba guardado, el que el gateway calculó
