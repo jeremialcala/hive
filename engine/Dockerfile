@@ -40,7 +40,20 @@ COPY engine/src/ ./src/
 COPY shared/ ./shared/
 
 # Corre sin privilegios, con el código de solo lectura (de root). El worker solo escribe su marca de vida en /tmp.
-RUN useradd --system --uid 10001 --no-create-home appuser
+#
+# Después se va lo que trae la base y nada ejecuta una vez hecha la imagen (HIG-265): el gestor de paquetes (apt,
+# dpkg, debconf y el perl que necesitan), util-linux y sus bibliotecas, las de systemd, bash con ncurses y readline,
+# y sqlite. El 2026-12-22 tenían 14 de los 16 HIGH de la imagen, ninguno con arreglo en Debian. Python pierde
+# _sqlite3, _curses y readline, que ni Hive ni sus dependencias importan (tests/unit/test_image_packages.py lo
+# vigila en el código de Hive), y uuid funciona sin _uuid. /bin/sh se queda: es dash. Quedan glibc y libacl1
+# (coreutils).
+RUN useradd --system --uid 10001 --no-create-home appuser \
+ && dpkg --purge --force-remove-essential --force-remove-protected --force-depends \
+      apt libapt-pkg7.0 sqv debconf adduser init-system-helpers perl-base \
+      util-linux mount login bsdutils libmount1 libblkid1 libsmartcols1 liblastlog2-2 libuuid1 \
+      libsystemd0 libudev1 libsqlite3-0 \
+      bash libreadline8t64 readline-common libncursesw6 libtinfo6 ncurses-bin ncurses-base \
+      dpkg
 USER appuser
 
 # El clasificador, si el contenedor no dice otro worker.
