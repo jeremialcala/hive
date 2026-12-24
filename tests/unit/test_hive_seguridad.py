@@ -37,6 +37,9 @@ EJEMPLOS = {
         "Client c-1 was denied an operator endpoint",
         "A cliente-analista was denied sending a text: client c-1, person p-1",
     ],
+    # HIG-259: un cliente, o el operador por él, añade una clave de firma. El robo del simulacro del 2026-12-09
+    # añadió una sin que nada avisara.
+    "clave_anadida": ["Signing key k-1 added to client c-1"],
     "firma_webhook": ["Rejected webhook for chatbot b-1: missing or invalid X-Hub-Signature-256"],
     "verificacion_webhook": ["Rejected webhook verification for chatbot b-1"],
     "bot_err": ["Chatbot b-1 of client c-1 is now ERR: Meta turned its token away, 190"],
@@ -59,12 +62,12 @@ RUIDO = [
     "Meta tokens of chatbot b-1 handed to the response engine: client c-1, key k, worker notifier",
     "Client c-1 was not let send to contact k-1 of chatbot b-1: {}",
     # HIG-260: las claves y los tokens que emiten, en WARNING para que lleguen a producción. Son evidencia, no
-    # eventos: la alerta de una clave añadida es HIG-259.
+    # eventos; añadir una clave de firma sí lo es (clave_anadida).
     "Access token for client c-1, key k-1, worker none",
-    "Signing key k-1 added to client c-1",
     "Signing key k-1 removed from client c-1",
     "Service key k-1 removed from client c-1",
     "Client c-1 registered with signing key k-1",
+    "Service key k-1 of worker notifier added to client c-1",
 ]
 
 
@@ -205,7 +208,7 @@ def todos_vacios():
 def test_cuenta_cada_evento_en_su_contenedor(nidavellir):
     logs = todos_vacios()
     logs["hive-api"] = [*EJEMPLOS["token_rechazado"], EJEMPLOS["token_rechazado"][0], *EJEMPLOS["ruta_denegada"],
-                        *RUIDO]
+                        *EJEMPLOS["clave_anadida"], *RUIDO]
     logs["hive-webhook"] = [*EJEMPLOS["firma_webhook"] * 3, *EJEMPLOS["verificacion_webhook"]]
     logs["hive-ingest"] = [*EJEMPLOS["bot_err"], EJEMPLOS["bifrost"][0], *EJEMPLOS["mongodb"]]
     logs["hive-coordinator"] = [EJEMPLOS["bifrost"][2], EJEMPLOS["bifrost"][3]]
@@ -213,6 +216,7 @@ def test_cuenta_cada_evento_en_su_contenedor(nidavellir):
 
     assert contadores[("token_rechazado", "hive-api")] == len(EJEMPLOS["token_rechazado"]) + 1
     assert contadores[("ruta_denegada", "hive-api")] == 3
+    assert contadores[("clave_anadida", "hive-api")] == 1
     assert contadores[("firma_webhook", "hive-webhook")] == 3
     assert contadores[("verificacion_webhook", "hive-webhook")] == 1
     assert contadores[("bot_err", "hive-ingest")] == 1

@@ -40,6 +40,7 @@ contadores las líneas que casan con cada evento:
 | `token_rechazado` | `hive-api` | `/oauth/token` rechaza una aserción o un intercambio | Muchos seguidos: alguien prueba claves o aserciones robadas o caducadas |
 | `token_frenado` | `hive-api` | `/oauth/token` frena un origen o una clave por su límite | Fuerza bruta, o un cliente con un bucle |
 | `ruta_denegada` | `hive-api` | Un rol pide una ruta que no le toca | Un analista, el motor o un cliente fuera de su matriz de roles |
+| `clave_anadida` | `hive-api` | Un cliente, o el operador por él, añade una clave de firma (HIG-259) | Quien roba una clave puede añadir otra suya y seguir entrando aunque se quite la robada: el simulacro del 2026-12-09 lo hizo sin que nada avisara |
 | `firma_webhook` | `hive-webhook` | Un aviso sin firma de Meta o con una firma mala | Alguien que no es Meta llama al webhook |
 | `verificacion_webhook` | `hive-webhook` | La verificación del webhook con un `verifyToken` equivocado | Alguien intenta suscribir el webhook |
 | `bot_err` | gateway | Meta rechaza el token de un bot, que pasa a ERR | Token caducado, revocado o filtrado y anulado |
