@@ -164,11 +164,11 @@ Un secreto que llega a un repositorio público se da por filtrado aunque se borr
 
 ### F. Hive caído o degradado
 
-1. **¿Es Hive o es la casa?** Si también están `HogarSinRuta` o las alertas de las WAN, el problema es la salida de
-   midgard, y las sondas del SLO no cuentan ese rato. Si salta `ThorSinMetricas` de nidavellir, el host está colgado
+1. **¿Es Hive o es la casa?** Si también está `HogarSinRuta`, el problema es la salida de midgard, y las sondas del SLO no
+   cuentan ese rato. Con `WanCaida` o `WanDegradada` sí lo cuentan, sea de Hive o no. Si salta `ThorSinMetricas` de nidavellir, el host está colgado
    o apagado ([arranque tras un apagón](../05-deployment/arranque-tras-apagon.md)).
 
-   **Si ninguna salta, faltan dos comprobaciones,** porque las sondas salen de midgard y pueden culpar a Hive de un
+   **Salvo con `HogarSinRuta`, se hacen dos comprobaciones,** porque las sondas salen de midgard y pueden culpar a Hive de un
    fallo de la casa ([2026-12-02](incidentes/2026-12-02-wan1-caida.md)):
    - `probe_success{target="www.gstatic.com:443"}` en Mimir: si falla a la vez que Hive, es la conexión de la casa;
    - `docker logs hive-tunel` en nidavellir: si se repite «Connection terminated», el camino a Hive se corta de verdad
@@ -179,7 +179,6 @@ Un secreto que llega a un repositorio público se da por filtrado aunque se borr
    ([despliegue y vuelta atrás](../05-deployment/runbook-despliegue-y-rollback.md)).
 4. **¿Un contenedor?** El vigía ya reinicia lo que Docker marca unhealthy. Si no basta, `docker logs` en nidavellir
    o Loki.
-
 5. **Si salta `HiveSLOPresupuestoAgotado`,** se abre ese mismo día el registro de cada caída que lo gastó. Mimir guarda
    30 días: después ya no hay de dónde sacar las horas.
 
