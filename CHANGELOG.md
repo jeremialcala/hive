@@ -7,6 +7,8 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-26
+
 ### Añadido
 - **Una segunda réplica del túnel, `hive-tunel-replica`, que sale por otro camino** (HIG-326). Las cuatro conexiones de
   `hive-tunel` comparten la VPN de la casa y caen juntas: 89 veces entre el 25 y el 26 de diciembre. La réplica sale sin
@@ -1934,7 +1936,8 @@ Cierre del Gate 0 (requisitos). Primera versión con la estructura AI-DLC.
 Primera versión etiquetada. Los cambios entre esta versión y la adopción de este changelog (2026-10-12) no se
 registraron aquí; están en el historial de git.
 
-[Unreleased]: https://github.com/jeremialcala/hive/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/jeremialcala/hive/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/jeremialcala/hive/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/jeremialcala/hive/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/jeremialcala/hive/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/jeremialcala/hive/compare/v0.21.0...v0.22.0
