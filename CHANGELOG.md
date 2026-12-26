@@ -7,6 +7,8 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-26
+
 ### Corregido
 - **El SCA rompía todos los PR desde el 2026-12-22 sin que faltara nada en los locks.** Al publicarse libcst 1.10.0
   (2026-12-18), que cambió su `requires-python`, la resolución `--universal` de `requirements-mutation.txt` la fija
@@ -19,7 +21,7 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
   añadió una suya sin que nada avisara). El contador de seguridad cuenta un evento nuevo, `clave_anadida`, sobre el
   `WARNING` «Signing key … added to client …», tanto si la añade el cliente con `POST /keys` como si lo hace el
   operador. La alerta `HiveClaveAnadida` es de Yggdrasil. Las claves del motor y el alta de un cliente no cuentan:
-  la prueba de contrato las fija como ruido. Hay que reinstalar `hive-seguridad.sh` en nidavellir
+  la prueba de contrato las fija como ruido. El contador nuevo está en nidavellir desde el 2026-12-24
   ([instalar](docs/06-monitoring/eventos-de-seguridad.md#instalar-en-nidavellir)).
 - **Los logs y la auditoría de las claves dicen qué clave y qué cliente** (HIG-260, del simulacro de clave robada del
   2026-12-09). Buscando la evidencia en Loki y en `GET /audit` faltaban datos para reconstruir lo que hizo la clave:
@@ -1918,7 +1920,8 @@ Cierre del Gate 0 (requisitos). Primera versión con la estructura AI-DLC.
 Primera versión etiquetada. Los cambios entre esta versión y la adopción de este changelog (2026-10-12) no se
 registraron aquí; están en el historial de git.
 
-[Unreleased]: https://github.com/jeremialcala/hive/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/jeremialcala/hive/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/jeremialcala/hive/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/jeremialcala/hive/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/jeremialcala/hive/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/jeremialcala/hive/compare/v0.20.0...v0.21.0
