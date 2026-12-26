@@ -1,12 +1,12 @@
 # Zitadel en Nidavellir
 
 * **Estado:** draft
-* **Fecha:** 2026-10-28
+* **Fecha:** 2026-12-26
 * **Decisores:** Jeremi Alcala
 * **Fase AI-DLC:** 05-deployment
-* **Versión:** 0.3.0
+* **Versión:** 0.4.0
 * **ADRs:** [ADR-0029](../../docs/00-project/adr/0029-autenticacion-de-personas.md), con su enmienda del 2026-10-28
-* **Tareas:** HIG-91 y HIG-96
+* **Tareas:** HIG-91, HIG-96 y HIG-327
 
 El IdP de las personas de un cliente. Corre en Nidavellir (`hgtech002`, 192.168.10.2) y se despliega a mano desde
 `develop`, como el gateway en midgard. En `https://hive-auth.higerotech.com`.
@@ -18,6 +18,7 @@ El IdP de las personas de un cliente. Corre en Nidavellir (`hgtech002`, 192.168.
 | `hive-idp-login` | La interfaz de inicio de sesión de Zitadel v4, en `/ui/v2/login` | `publico` |
 | `hive-idp-proxy` | Caddy: reparte entre el login y la API (h2c). Es lo único que alcanza el túnel | `publico` |
 | `hive-idp-tunel` | `cloudflared`, con el túnel propio de Zitadel | `publico` |
+| `hive-idp-tunel-replica` | El mismo túnel por otro camino. Solo con el perfil `replica` ([abajo](#la-réplica-del-túnel)) | `publico` |
 
 Nada secreto vive en el repositorio. El `.env` lo escribe `generar-secretos.sh` en la máquina, con root y permisos
 0600, y no lo imprime nunca.
@@ -74,8 +75,8 @@ Nada secreto vive en el repositorio. El `.env` lo escribe `generar-secretos.sh` 
    C="sudo docker compose --project-directory /srv/apps/hive-idp -f /srv/apps/hive-idp/docker-compose.yml"
    $C config -q && $C up -d
    ```
-   `config` siempre con `-q`: sin él imprime el compose con los secretos ya sustituidos. Los cinco contenedores tienen
-   que quedar `healthy`, y `https://hive-auth.higerotech.com/debug/healthz` tiene que responder 200 desde fuera.
+   `config` siempre con `-q`: sin él imprime el compose con los secretos ya sustituidos. Los cuatro contenedores con
+   control de salud tienen que quedar `healthy`, `hive-idp-tunel` en marcha, y `https://hive-auth.higerotech.com/debug/healthz` tiene que responder 200 desde fuera.
 4. **El vigía:**
    ```
    sudo install -m 755 ~/hive-idp-build/deploy/vigia/hive-vigia.sh /usr/local/sbin/hive-vigia.sh
@@ -97,6 +98,25 @@ Nada secreto vive en el repositorio. El `.env` lo escribe `generar-secretos.sh` 
    ssh -i ~/.ssh/id_ed25519_hgtech001 jalcala@192.168.10.2 'sudo /usr/local/sbin/hive-idp-restauracion-prueba.sh' < hive-idp-respaldo.key
    ```
    Restaura el último respaldo en un PostgreSQL temporal, sin red, y cuenta sus eventos y usuarios. Se repite cada mes.
+
+### La réplica del túnel
+
+`hive-idp-tunel-replica` (HIG-327) es el mismo túnel por otro camino: sale sin la VPN de la casa, con dos conexiones por
+cada WAN. Las cuatro de `hive-idp-tunel` caen juntas con un atasco de una WAN, y sin túnel nadie puede entrar: el
+2026-12-26, con ellas caídas, fallaron 18 de 18 sondas. La ruta de midgard es la de la réplica de Hive (ADR-0009 de
+Yggdrasil, enmienda 1.3.0) y vale para las dos. No cubre la caída de Nidavellir ni la de las dos WAN a la vez.
+
+Para activarla, una sola vez:
+
+1. Copias en `/root` del compose, del `.env` y de `/etc/default/yggdrasil-thor`.
+2. El compose nuevo en `/srv/apps/hive-idp`, y `COMPOSE_PROFILES=replica` en su `.env`.
+3. Solo ese servicio, para no reiniciar Zitadel: `$C up -d --no-deps tunel-replica`, con el `$C` de «Arrancar».
+4. `docker logs hive-idp-tunel-replica` muestra cuatro «Registered tunnel connection» con `protocol=http2`, dos en
+   `198.41.192.x` y dos en `198.41.200.x`.
+5. Se añade a `THOR_CONTENEDORES`, en `/etc/default/yggdrasil-thor`.
+6. La prueba de relevo: con `hive-idp-tunel` parado un minuto, `/debug/healthz` sigue respondiendo 200 desde fuera.
+
+Para quitarla: `docker stop hive-idp-tunel-replica`, y `COMPOSE_PROFILES` y `THOR_CONTENEDORES` como estaban.
 
 ### Zitadel, en la consola
 

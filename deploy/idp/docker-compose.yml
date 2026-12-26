@@ -6,13 +6,14 @@
 # Nothing secret is in this file or in the repository: .env, next to it, is written on the machine by
 # generar-secretos.sh (root, 0600) and never printed. The runbook is README.md.
 #
-# Five containers. The database only lives on an internal network; the proxy is the only thing the tunnel reaches.
+# Six containers. The database only lives on an internal network; the proxy is the only thing the tunnel reaches.
 #   hive-idp-db      PostgreSQL. Zitadel connects with its own non-superuser role (initdb/10-zitadel.sh).
 #   hive-idp         The Zitadel API: OIDC, the console and the admin APIs. It speaks h2c on 8080.
 #   hive-idp-login   The login UI of Zitadel v4 (Next.js) on 3000, served under /ui/v2/login.
 #   hive-idp-proxy   Caddy with a fixed Caddyfile: /ui/v2/login to the login, everything else to the API over h2c.
 #                    Upstream uses Traefik with the Docker socket; a fixed file needs no socket.
 #   hive-idp-tunel   cloudflared, publishing https://hive-auth.higerotech.com to the proxy.
+#   hive-idp-tunel-replica   The same tunnel over another path. Only with COMPOSE_PROFILES=replica in .env.
 #
 # Versions are pinned by digest and are older than two weeks. Two image tags were rebuilt for their base layer after
 # their release (postgres 17.11 on 2026-10-26, caddy 2.11.7 on 2026-10-22): the software in them is older.
@@ -159,6 +160,27 @@ services:
     command: ["tunnel", "--no-autoupdate", "run"]
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:?run generar-secretos.sh}
+    networks: [publico]
+    depends_on:
+      proxy:
+        condition: service_healthy
+    mem_limit: 128m
+    cpus: 0.5
+
+  # A second replica of the same tunnel, over another path (HIG-327), as `tunel-replica` of the gateway (HIG-326):
+  # `tunel` goes out through the VPN of the house, where its four connections fail together; this one goes out without
+  # it, region 1 of Cloudflare over one WAN and region 2 over the other. midgard tells them apart by the protocol, so
+  # it has to be HTTP/2 (TCP 7844) here and QUIC (UDP 7844) in `tunel`: over QUIC it would share its path.
+  tunel-replica:
+    <<: *hardening
+    image: cloudflare/cloudflared:2026.10.4@sha256:c6c7ae1d5dfdcb094ad344ed68ccffc26635c9c6be80965664c33baf064b0515
+    container_name: hive-idp-tunel-replica
+    profiles: [replica]
+    command: ["tunnel", "--no-autoupdate", "--protocol", "http2", "run"]
+    environment:
+      # The token of `tunel`: a replica is the same tunnel.
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?run generar-secretos.sh}
+    read_only: true
     networks: [publico]
     depends_on:
       proxy:
