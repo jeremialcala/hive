@@ -7,6 +7,12 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
 
 ## [Unreleased]
 
+### Añadido
+- **Una segunda réplica del túnel de Zitadel, `hive-idp-tunel-replica`** (HIG-327), por el mismo camino que la de Hive:
+  sin la VPN de la casa y con dos conexiones por cada WAN. Era el punto débil del acceso: en el atasco del 2026-12-26,
+  con su único túnel caído, Zitadel falló 18 de 18 sondas, y Hive, que ya tenía réplica, 1 de 15. Va en el perfil
+  `replica` y se activa a mano ([cómo](deploy/idp/README.md)).
+
 ## [0.25.0] - 2026-12-26
 
 ### Añadido

@@ -54,6 +54,18 @@ def test_the_tunnel_reaches_only_the_proxy():
     assert "admin off" in caddyfile and "reverse_proxy h2c://hive-idp:8080" in caddyfile
 
 
+def test_the_replica_of_the_tunnel_does_not_share_its_path():
+    """midgard tells them apart by the protocol: HTTP/2 goes out over the WANs and QUIC over the VPN (HIG-327)."""
+    tunnel, replica = SERVICES["tunel"], SERVICES["tunel-replica"]
+
+    assert replica["command"] == ["tunnel", "--no-autoupdate", "--protocol", "http2", "run"]
+    assert not {"--protocol", "http2"} & set(tunnel["command"])
+    # The same tunnel, so the same version, token and services in reach, and it comes back by itself like the other.
+    assert all(replica[key] == tunnel[key] for key in ("image", "environment", "networks", "depends_on", "restart"))
+    # Its own profile: bringing Zitadel up never starts it before midgard has the route.
+    assert "profiles" not in tunnel and replica["profiles"] == ["replica"]
+
+
 def test_the_root_of_the_domain_goes_to_the_console():
     """The login page opened on its own ends in the user's account, not in the console (2026-10-28)."""
     caddyfile = (COMPOSE.parent / "Caddyfile").read_text(encoding="utf-8")

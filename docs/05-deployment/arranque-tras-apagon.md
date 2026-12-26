@@ -4,7 +4,7 @@
 * **Fecha:** 2026-12-26
 * **Decisores:** Jeremi Alcala
 * **Fase AI-DLC:** 05-deployment
-* **Versión:** 1.1.0
+* **Versión:** 1.2.0
 
 midgard no tiene UPS. Después de un corte de luz, Hive vuelve solo, sin que nadie lo toque (RNF06, HIG-116). Si
 algo no vuelve, Thor avisa.
@@ -17,6 +17,8 @@ algo no vuelve, Thor avisa.
    - **El motor:** `hive-classifier`, `hive-coordinator`, `hive-responder`, `hive-evaluator` (desde HIG-146) y
      `hive-notifier`.
    - **El portal:** `hive-portal`.
+   - **Zitadel:** los `hive-idp*`, con `hive-idp-tunel` y su réplica, `hive-idp-tunel-replica`
+     ([su README](../../deploy/idp/README.md)). Thor también los vigila.
 
    La infraestructura tiene además su unidad de arranque: `bifrost-arranque`, `andvari-arranque` y `hermod-arranque`.
    `tests/unit/test_restart_after_outage.py` falla si un servicio de los compose de producción pierde su política.
