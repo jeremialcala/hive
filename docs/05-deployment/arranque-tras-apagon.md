@@ -1,10 +1,10 @@
 # Arranque tras un apagón
 
 * **Estado:** approved
-* **Fecha:** 2026-10-30
+* **Fecha:** 2026-12-26
 * **Decisores:** Jeremi Alcala
 * **Fase AI-DLC:** 05-deployment
-* **Versión:** 1.0.0
+* **Versión:** 1.1.0
 
 midgard no tiene UPS. Después de un corte de luz, Hive vuelve solo, sin que nadie lo toque (RNF06, HIG-116). Si
 algo no vuelve, Thor avisa.
@@ -13,7 +13,7 @@ algo no vuelve, Thor avisa.
 
 1. **Docker arranca con el sistema** (`docker.service` está habilitado).
 2. **Docker levanta cada contenedor** que tiene `restart: unless-stopped`. Son todos los de Hive:
-   - **El gateway:** `hive-api`, `hive-webhook`, `hive-ingest`, `hive-docs` y `hive-tunel`.
+   - **El gateway:** `hive-api`, `hive-webhook`, `hive-ingest`, `hive-docs`, `hive-tunel` y `hive-tunel-replica`.
    - **El motor:** `hive-classifier`, `hive-coordinator`, `hive-responder`, `hive-evaluator` (desde HIG-146) y
      `hive-notifier`.
    - **El portal:** `hive-portal`.
@@ -37,11 +37,11 @@ Thor, de Yggdrasil, publica la salud de cada contenedor y de cada unidad que se 
 que es de root y está fuera del repositorio. Desde el 2026-10-30 incluye los de Hive:
 
 ```sh
-THOR_CONTENEDORES="andvari-openbao bifrost-nats hermod-rabbitmq hive-api hive-webhook hive-ingest hive-docs hive-tunel hive-portal hive-classifier hive-coordinator hive-responder hive-evaluator hive-notifier"
+THOR_CONTENEDORES="andvari-openbao bifrost-nats hermod-rabbitmq hive-api hive-webhook hive-ingest hive-docs hive-tunel hive-tunel-replica hive-portal hive-classifier hive-coordinator hive-responder hive-evaluator hive-notifier"
 ```
 
 `THOR_UNIDADES` incluye `hive-vigia.timer`. Un contenedor que no existe, o que no está sano, sale con `0`, y Mimir lanza
-`ServicioDePlataformaCaido`. Al añadir un contenedor a Hive, se añade también a esa línea. La prueba de arriba
+`ServicioDePlataformaCaido`. `hive-tunel-replica` se añade cuando se activa, no antes. Al añadir un contenedor a Hive, se añade también a esa línea. La prueba de arriba
 comprueba que esta página nombra todos.
 
 El vigía de Hive (`hive-vigia.timer`) reinicia lo que queda `unhealthy`, pero no mira durante los 10 minutos que siguen a

@@ -8,6 +8,11 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
 ## [Unreleased]
 
 ### Añadido
+- **Una segunda réplica del túnel, `hive-tunel-replica`, que sale por otro camino** (HIG-326). Las cuatro conexiones de
+  `hive-tunel` comparten la VPN de la casa y caen juntas: 89 veces entre el 25 y el 26 de diciembre. La réplica sale sin
+  ella, con dos conexiones por cada WAN, y Cloudflare usa la que esté conectada. Va en el perfil `replica`, así que
+  esta versión no la activa: antes hace falta la ruta de Yggdrasil
+  ([cómo se activa](docs/05-deployment/runbook-despliegue-y-rollback.md)).
 - **Los postmortems de las caídas que agotaron el SLO** (HIG-324), del 2026-11-26 al 2026-12-26, y un
   [índice de incidentes](docs/06-monitoring/incidentes/README.md) con el reparto del presupuesto. Ninguna de las cuatro
   la causó el código de Hive: dos fueron cortes de luz, y dos, fallos de las WAN.
