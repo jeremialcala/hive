@@ -1,10 +1,10 @@
 # Feedback loop: de producción a las fases anteriores
 
 * **Estado:** review
-* **Fecha:** 2026-12-09
+* **Fecha:** 2026-12-26
 * **Decisores:** Jeremi Alcala
 * **Fase AI-DLC:** 06-monitoring
-* **Versión:** 1.2.0
+* **Versión:** 1.3.0
 * **Requisitos:** HIG-140 (Gate 5)
 
 Lo que se aprende en producción vuelve como un cambio en una fase anterior: un requisito, el threat model, una
@@ -60,6 +60,7 @@ El ciclo no es nuevo: esto ya salió de producción y cambió una fase anterior.
 | 2026-11-20 | La primera lectura de Gná llevó a Loki líneas de más de 7 días, que Loki descartó | 06: anotado en la ADR-0013 de Yggdrasil y en HIG-140 |
 | 2026-11-20 | Al escribir el runbook: la ruta que revoca una clave y la baja de un cliente decían que los tokens emitidos dejan de valer al instante, y valen hasta 10 min | 02 y 03: corregidas la descripción de `DELETE /clients/{client_id}/keys/{kid}` (y el contrato OpenAPI) y [exportar y borrar](../03-implementation/exportar-y-borrar.md) |
 | 2026-12-09 | El simulacro de clave robada ([registro](incidentes/2026-12-09-simulacro-clave-robada.md)): el atacante volvió a entrar 5 s después de contener, con un token aún vivo; el robo no avisó; y los logs no decían qué clave ni qué cliente | 06: el escenario A del runbook vuelve a mirar las claves 10 min tras contener, y dice dónde está la evidencia. 03 y 04: HIG-258, ya corregido (las rutas que escriben claves y las del operador piden que la clave del token siga registrada, con sus pruebas de regresión). 03 y 06: HIG-259 y HIG-260 |
+| 2026-12-26 | Los postmortems de las caídas que agotaron el SLO ([registro](incidentes/README.md#en-qué-se-fue-el-presupuesto)): cuatro incidentes, ninguno por el código de Hive, y ningún registro escrito en un mes | 06: el escenario F del runbook distingue un fallo de la casa de uno de Hive, y el presupuesto agotado abre el registro ese día. Con issue: HIG-325 (el SLO mide también la casa), HIG-326 (el túnel sin redundancia), HIG-263 y HIG-264 |
 
 ## Pendientes
 

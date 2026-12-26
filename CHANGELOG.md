@@ -7,6 +7,15 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
 
 ## [Unreleased]
 
+### Añadido
+- **Los postmortems de las caídas que agotaron el SLO** (HIG-324), del 2026-11-26 al 2026-12-26, y un
+  [índice de incidentes](docs/06-monitoring/incidentes/README.md) con el reparto del presupuesto. Ninguna de las cuatro
+  la causó el código de Hive: dos fueron cortes de luz, y dos, fallos de las WAN.
+
+### Cambiado
+- **El runbook de incidentes distingue un fallo de la casa de uno de Hive** (escenario F), y pide abrir el registro el
+  mismo día en que se agota el presupuesto. `slo.md` dice en qué se equivoca hoy la medida (HIG-325).
+
 ## [0.24.0] - 2026-12-26
 
 ### Corregido
