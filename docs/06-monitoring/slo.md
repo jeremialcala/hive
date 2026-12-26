@@ -1,10 +1,10 @@
 # SLI y SLO de Hive
 
 * **Estado:** review
-* **Fecha:** 2026-11-20
+* **Fecha:** 2026-12-26
 * **Decisores:** Jeremi Alcala
 * **Fase AI-DLC:** 06-monitoring
-* **Versión:** 1.0.0
+* **Versión:** 1.1.0
 * **Requisitos:** HIG-140 (Gate 5); reglas en `deploy/prometheus/rules/hive-slo.yml` de Yggdrasil
 
 Qué se promete de Hive, cómo se mide y qué pasa cuando no se cumple.
@@ -55,6 +55,9 @@ sequenceDiagram
   su lugar.
 - **Cuando midgard no tiene ruta** (`hogar:ruta_up == 0`), las sondas no miden a Hive, y ese rato no cuenta ni a favor
   ni en contra. De eso ya avisa `HogarSinRuta`.
+- **Dos errores conocidos de la medida** (HIG-325): si las WAN pierden conexiones sin caer del todo, el SLO culpa a Hive
+  ([2026-12-02](incidentes/2026-12-02-wan1-caida.md)); y con midgard apagado no hay sondas, así que esa caída no cuenta
+  ([2026-11-26](incidentes/2026-11-26-cortes-de-luz.md)).
 - **El de latencia es una propuesta** que confirma Jeremi al aprobar este documento.
 
 **De dónde salen los números,** medidos el 2026-11-20 por el mismo camino, con la sonda que ya tenía Zitadel:

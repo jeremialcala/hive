@@ -1,10 +1,10 @@
 # Runbook: desplegar una release y volver atrás
 
 * **Estado:** approved
-* **Fecha:** 2026-11-06
+* **Fecha:** 2026-12-26
 * **Decisores:** Jeremi Alcala
 * **Fase AI-DLC:** 05-deployment
-* **Versión:** 1.1.0
+* **Versión:** 1.2.0
 * **Requisitos:** RF11 del [PRD](../01-requirements/mvp-baas-gateway.md); HIG-20 (Gate 4);
   [ADR-0036](../00-project/adr/0036-imagenes-firmadas-desde-el-ci.md)
 
@@ -83,6 +83,22 @@ va antes de cambiar nada:
 7. **Espera hasta 300 s** a que los diez contenedores estén `healthy` y corran justo la imagen verificada.
 
 No imprime ningún `.env` y no toca el túnel, porque `hive-tunel` va en el perfil `tunel`.
+
+**La réplica del túnel** (`hive-tunel-replica`, HIG-326) va en el perfil `replica` y ninguna release la activa. Es el
+mismo túnel por otro camino: sale sin la VPN de la casa, con dos conexiones por cada WAN. Se activa una vez, en este
+orden:
+
+1. En midgard, la ruta de Yggdrasil (su ADR-0009, enmienda 1.3.0). Sin ella la réplica funciona, pero por
+   la VPN, como el túnel principal.
+2. En el `.env` del gateway, `COMPOSE_PROFILES=tunel,replica`, y solo ese servicio:
+   `sudo env IMAGE_TAG=vX.Y.Z docker compose --project-directory /srv/apps/hive-gateway up -d --no-deps tunel-replica`,
+   con la versión que está en producción.
+3. `docker logs hive-tunel-replica` muestra cuatro «Registered tunnel connection» con `protocol=http2`, dos en
+   `198.41.192.x` y dos en `198.41.200.x`.
+4. Se añade a `THOR_CONTENEDORES` ([arranque tras un apagón](arranque-tras-apagon.md#qué-vigila-thor)).
+
+Para quitarla: `docker stop hive-tunel-replica`, y `COMPOSE_PROFILES` y `THOR_CONTENEDORES` como estaban. El túnel
+principal no se entera.
 
 **Si el paso 7 falla, vuelve solo** (RF11): reinstala las copias de este despliegue y levanta la versión anterior con
 sus imágenes, que siguen en el servidor, sin descargar nada. Termina con error para que se note:

@@ -22,7 +22,8 @@
 #     https://hive-webhook.higerotech.com, the management API as https://hive-api.higerotech.com and the page of its
 #     contract as https://hive.higerotech.com/docs (ADR-0026). It reaches them over the network `publico`, which
 #     joins the tunnel with those three services and nothing else. It only comes
-#     up with COMPOSE_PROFILES=tunel in .env, and its token is TUNNEL_TOKEN there
+#     up with COMPOSE_PROFILES=tunel in .env, and its token is TUNNEL_TOKEN there. `tunel-replica` is a second
+#     replica of it over another path, behind the profile `replica` (HIG-326)
 #   * traces: each service names itself with OTEL_SERVICE_NAME and sends its spans to Saga, Yggdrasil's Grafana
 #     Tempo, over the external `yggdrasil_saga` network (http://saga:4318). That network only reaches Saga, not
 #     the rest of the platform, and Yggdrasil has to be up first (docs/03-implementation/trazas.md)
@@ -204,6 +205,35 @@ services:
       # Without `:?` on purpose: compose reads every service even with the profile off, and a `:?` here would break
       # a deployment without the tunnel. Without the token cloudflared exits and keeps restarting: a failure that
       # shows.
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    networks: [publico]
+    depends_on:
+      webhook:
+        condition: service_started
+    mem_limit: 128m
+    cpus: 0.5
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  # A second replica of the same tunnel, over another path (HIG-326): Cloudflare sends each request to whichever is
+  # connected. `tunel` goes out through the VPN of the house, where its four connections fail together; this one goes
+  # out without it, region 1 of Cloudflare over one WAN and region 2 over the other. midgard tells them apart by the
+  # protocol, so it has to be HTTP/2 (TCP 7844) here and QUIC (UDP 7844) in `tunel`: over QUIC it would share its path.
+  #
+  # Behind its own profile: it only comes up with COMPOSE_PROFILES=tunel,replica in .env, once midgard has the route
+  # (docs/05-deployment/runbook-despliegue-y-rollback.md).
+  tunel-replica:
+    image: cloudflare/cloudflared:2026.10.4@sha256:c6c7ae1d5dfdcb094ad344ed68ccffc26635c9c6be80965664c33baf064b0515
+    container_name: hive-tunel-replica
+    profiles: [replica]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "--protocol", "http2", "run"]
+    environment:
+      # The token of `tunel`: a replica is the same tunnel. Without `:?` for the same reason as there.
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     read_only: true
     security_opt: [no-new-privileges:true]
