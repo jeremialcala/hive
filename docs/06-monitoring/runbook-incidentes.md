@@ -39,6 +39,7 @@ secreto en un PR que gitleaks detecta) o por una revisión que encuentra algo ra
 |---|---|
 | `HiveTokenRechazosRepetidos`, `HiveTokenFrenado` | [A](#a-la-clave-de-firma-de-un-cliente-robada), si los rechazos son de un cliente concreto; si son muchos orígenes, es un intento de entrar y se vigila |
 | `HiveRutasDenegadas` | [A](#a-la-clave-de-firma-de-un-cliente-robada) o [D](#d-la-cuenta-de-una-persona-comprometida): alguien prueba lo que su rol no le deja |
+| `HiveClaveAnadida` | [A](#a-la-clave-de-firma-de-un-cliente-robada), si ni el cliente ni el operador la reconocen. La línea «Signing key … added to client …» de Loki dice cuál; la auditoría del cliente, qué clave la añadió |
 | `HiveWebhookRechazado` | [B](#b-el-token-de-meta-de-un-bot-filtrado), si alguien conoce la URL y el `verifyToken` de un bot |
 | `HiveBotEnError` | [B](#b-el-token-de-meta-de-un-bot-filtrado): Meta anuló el token, quizá porque se filtró |
 | `HiveSLOQuemaRapida`, `HiveDependenciaFallando`, `BifrostCaido`, `AndvariSellado`, `ServicioDeHostCaido` | [F](#f-hive-caído-o-degradado) |
@@ -85,10 +86,16 @@ Con ella se piden tokens de acceso en `/oauth/token` (aserción `private_key_jwt
    casi 8 min.
 
 **Evidencia:**
-- **En Loki:** el alta de una clave deja un `WARNING` con su `kid`. La baja también lo deja, pero sin el `kid`. Los
-  rechazos dicen el motivo, pero no el cliente (HIG-260).
-- **La auditoría del cliente** (`GET /audit`, categoría `keys`) registra cada `POST /keys` y la clave que lo hizo:
-  ahí se ve qué hizo la clave robada. Los tokens que emitió y lo que leyó con ellos no quedan en ningún sitio.
+- **En Loki** (HIG-260), todo con `WARNING`, que es lo que guarda producción:
+  - el alta y la baja de una clave, con su `kid` y el cliente, y el alta de un cliente, con su primera clave;
+  - cada token que emite una clave: «Access token for client …, key …». Es el único rastro de cuándo y cuántas veces
+    se usó la clave robada;
+  - los rechazos de `/oauth/token`, con el motivo y, si la aserción traía un `iss` con forma de UUID, el cliente. Es el
+    que dice la aserción, exista o no: muchos rechazos de un mismo cliente apuntan a una clave suya, y muchos
+    clientes distintos o ninguno, a un barrido.
+- **La auditoría del cliente** (`GET /audit`, categoría `keys`) registra cada `POST /keys`, la clave que lo hizo
+  (`actor`) y la que añadió (`resource.kid`), también si se rechazó. `GET /audit?resource=<kid>` da las entradas de
+  una clave. Lo que leyó con sus tokens no queda en ningún sitio: solo cuándo los pidió, en Loki.
 
 Ver [buscar la evidencia](#buscar-la-evidencia).
 
@@ -176,7 +183,10 @@ En Odín, Explore con el datasource **Loki** (90 días de logs). Algunas consult
 | Qué | LogQL |
 |---|---|
 | Altas y bajas de claves de clientes y workers | `{host="nidavellir", contenedor="hive-api"} \|~ "(Signing\|Service) key .*(added to\|removed from) client"` |
+| Altas de clientes | `{contenedor="hive-api"} \|~ "Client .* registered with signing key"` |
 | Rechazos y frenos de `/oauth/token` | `{contenedor="hive-api"} \|~ "(Rejected\|Turned away) a request for an access token"` |
+| Rechazos que dicen ser de un cliente | `{contenedor="hive-api"} \|= "Rejected a request for an access token of client <client_id>"` |
+| Tokens que pidió una clave (HIG-260) | `{contenedor="hive-api"} \|= "Access token for client <client_id>, key <kid>"` |
 | Bots que cambian de estado | `{host="nidavellir"} \|= "Chatbot " \|= " is now "` |
 | Avisos falsos al webhook | `{contenedor="hive-webhook"} \|= "Rejected webhook"` |
 | Un token de una clave ya quitada que intenta escribir claves (HIG-258) | `{contenedor="hive-api"} \|= "is no longer registered"` |
@@ -259,8 +269,9 @@ Lo que hoy no se puede hacer, encontrado al escribir este runbook. Están en el 
    que caducan, a los 365 días (ADR-0014).
 8. ~~**Un token sobrevive a su clave también para escribir.**~~ Encontrado en el simulacro y corregido en HIG-258:
    ya solo lee, hasta que caduca (hueco 1).
-9. **El robo de una clave no avisa:** ni usarla ni añadir otra con ella dispara una alerta. Solo avisan los
-   reintentos con claves ya quitadas (HIG-259). Encontrado en el simulacro.
+9. **Usar una clave robada no avisa,** si el atacante no hace nada más: sus tokens quedan en Loki (HIG-260), pero
+   no hay alerta. ~~Añadir otra con ella tampoco avisaba~~: desde HIG-259 avisa `HiveClaveAnadida`. Encontrado en el
+   simulacro.
 
 ## El simulacro
 

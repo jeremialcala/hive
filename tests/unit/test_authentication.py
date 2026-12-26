@@ -711,13 +711,64 @@ def test_the_log_says_why_a_token_or_a_request_was_turned_away(http, caller, cap
                                "DPoP": dpop_proof(new_signing_key(), "GET", keys_url, token)})
 
     rejected = [record.getMessage() for record in caplog.records if record.getMessage().startswith("Rejected a")]
-    assert rejected == ["Rejected a request for an access token: signed with a key other than the assertion's",
-                        "Rejected a request for an access token: assertion already used",
+    of_client = f"Rejected a request for an access token of client {caller.client_id}"
+    assert rejected == [f"{of_client}: signed with a key other than the assertion's",
+                        f"{of_client}: assertion already used",
                         "Rejected a request: signed with a key other than the token's"]
     with pytest.raises(tokens.InvalidToken, match="^no assertion$"):
         principal.exchange(None, GATEWAY, GATEWAY_AUDIENCE, "a-thumbprint")
     with pytest.raises(tokens.InvalidToken, match="^no token$"):
         principal.authenticate(None, [], "GET", {keys_url}, GATEWAY, GATEWAY_AUDIENCE)
+
+
+@pytest.mark.parametrize("changes", [{"jws_header": {"kid": "unknown"}}, {"sign_with": "another key"},
+                                     {"aud": "https://another.example"}, {"iss": "UUID"}],
+                         ids=["unknown key", "bad signature", "another audience", "a client that does not exist"])
+def test_a_rejection_says_whose_the_assertion_said_it_was(http, caller, caplog, changes):
+    """HIG-260: the runbook tells a stolen key from a scan by whose the rejections are. It is what the assertion
+    claims, written back as a UUID, whether that client exists or not."""
+    claimed = uuid4() if changes.get("iss") == "UUID" else caller.client_id
+    changes = {**changes, **({"iss": str(claimed), "sub": str(claimed)} if "iss" in changes else {}),
+               **({"sign_with": new_signing_key()} if "sign_with" in changes else {})}
+    with caplog.at_level("WARNING"):
+        assert status_of(http, forge(caller, **changes)) == 401
+
+    rejected = [record for record in caplog.records if record.getMessage().startswith("Rejected a request for")]
+    assert [record.levelname for record in rejected] == ["WARNING"]
+    assert rejected[0].getMessage().startswith(f"Rejected a request for an access token of client {claimed}: ")
+
+
+@pytest.mark.parametrize("issuer", [None, "acme", f"{uuid4()}\nRejected a request for an access token"],
+                         ids=["no issuer", "a name", "a uuid with a line after it"])
+def test_an_issuer_that_is_not_a_uuid_reaches_the_log_as_nothing(http, caller, caplog, issuer):
+    with caplog.at_level("WARNING"):
+        assert status_of(http, forge(caller, iss=issuer)) == 401
+
+    rejected = [record.getMessage() for record in caplog.records if record.getMessage().startswith("Rejected a")]
+    assert rejected == ["Rejected a request for an access token: no issuer"]
+
+
+def test_verify_says_whose_the_token_was_only_once_it_read_a_uuid(caller):
+    def signing_key(client_id, kid):
+        return None
+
+    with pytest.raises(tokens.InvalidToken) as unknown:
+        tokens.verify(forge(caller), GATEWAY, GATEWAY_AUDIENCE, signing_key, time.time())
+    with pytest.raises(tokens.InvalidToken) as nameless:
+        tokens.verify(forge(caller, iss="acme"), GATEWAY, GATEWAY_AUDIENCE, signing_key, time.time())
+
+    assert (str(unknown.value), unknown.value.client_id) == ("unknown client or key", caller.client_id)
+    assert (str(nameless.value), nameless.value.client_id, nameless.value.of_client) == ("no issuer", None, "")
+
+
+def test_every_token_a_key_gets_is_a_warning_with_the_client_and_the_key(http, caller, caplog):
+    """HIG-260: what a key did that only read leaves no other trace, and production logs from WARNING up."""
+    with caplog.at_level("WARNING"):
+        assert status_of(http, caller.assertion()) == 200
+
+    issued = [record for record in caplog.records if record.getMessage().startswith("Access token for client")]
+    assert [(record.levelname, record.getMessage()) for record in issued] == [
+        ("WARNING", f"Access token for client {caller.client_id}, key {caller.kid}, worker none")]
 
 
 def test_the_old_signing_key_checks_the_tokens_it_signed_while_it_is_in_the_file(caller):

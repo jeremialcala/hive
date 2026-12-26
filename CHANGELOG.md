@@ -7,6 +7,51 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-26
+
+### Corregido
+- **El SCA rompía todos los PR desde el 2026-12-22 sin que faltara nada en los locks.** Al publicarse libcst 1.10.0
+  (2026-12-18), que cambió su `requires-python`, la resolución `--universal` de `requirements-mutation.txt` la fija
+  dos veces, una para Python < 3.15 y otra para >= 3.15. La comprobación de `seguridad.yml` contaba esa segunda línea
+  como un paquete que el lock no fijaba. Ahora compara los nombres sin repetir; la diferencia de versión sigue saliendo
+  como aviso.
+
+### Seguridad
+- **Añadir una clave de firma avisa** (HIG-259, del simulacro de clave robada del 2026-12-09, donde el atacante
+  añadió una suya sin que nada avisara). El contador de seguridad cuenta un evento nuevo, `clave_anadida`, sobre el
+  `WARNING` «Signing key … added to client …», tanto si la añade el cliente con `POST /keys` como si lo hace el
+  operador. La alerta `HiveClaveAnadida` es de Yggdrasil. Las claves del motor y el alta de un cliente no cuentan:
+  la prueba de contrato las fija como ruido. El contador nuevo está en nidavellir desde el 2026-12-24
+  ([instalar](docs/06-monitoring/eventos-de-seguridad.md#instalar-en-nidavellir)).
+- **Los logs y la auditoría de las claves dicen qué clave y qué cliente** (HIG-260, del simulacro de clave robada del
+  2026-12-09). Buscando la evidencia en Loki y en `GET /audit` faltaban datos para reconstruir lo que hizo la clave:
+  - **La baja de una clave** de firma o de servicio lleva su `kid`: el que estaba guardado, el que el gateway calculó
+    al darla de alta, nunca el texto que llegó en la dirección.
+  - **Los rechazos de `/oauth/token` dicen el cliente** cuando la aserción traía un `iss` con forma de UUID: «Rejected
+    a request for an access token of client …». Es el que dice la aserción, sin comprobar que exista, y se escribe
+    como UUID, así que nada más de la aserción llega al log. El contador de seguridad los sigue contando igual.
+  - **El alta de un cliente y cada token que emite una clave pasan a `WARNING`**, el nivel que guarda producción. Los
+    tokens son el único rastro del uso de una clave que solo lee. Los acota el cupo de tokens por clave y hora.
+  - **La auditoría de `POST /keys`** (y de las altas de claves del operador) guarda en `resource.kid` la clave que se
+    añadió, también si se rechazó. `GET /audit?resource=` acepta un `kid` además de un UUID.
+  - La prueba de contrato del contador (`tests/unit/test_hive_seguridad.py`) fija las frases nuevas y comprueba ahora
+    que el ruido que no se cuenta también sale del código. Eso destapó una frase desfasada de los tokens de Meta.
+- **De 16 HIGH a 2 en las imágenes de Python** (gateway, motor y portal; HIG-265). La revisión del 2026-12-22 encontró
+  153 alertas de Trivy abiertas en la pestaña Security, todas de paquetes de Debian 13.8 sin arreglo publicado: el
+  gate no las bloquea (`--ignore-unfixed`), pero las imágenes las llevaban. Ninguna está en algo que se ejecute:
+  - **Se purga en la última capa de root** lo que trae la base y nada usa en ejecución: el gestor de paquetes (apt,
+    dpkg, debconf, perl-base), util-linux y sus bibliotecas, libsystemd0 y libudev1, bash con ncurses y readline, y
+    sqlite. `/bin/sh` sigue siendo dash.
+  - **Quedan dos:** glibc (CVE-2026-146838, en la conversión CP1255, que solo usa la locale `yi_US`) y libacl1
+    (CVE-2026-54369, que necesita un proceso privilegiado sobre rutas del atacante), que coreutils necesita.
+  - **Python pierde** `_sqlite3`, `_curses` y `readline`, y `uuid` sigue sin `_uuid`. Se comprobó dentro de las tres
+    imágenes importando todas las distribuciones instaladas, y la e2e pasa con ellas.
+    `tests/unit/test_image_packages.py` vigila que las tres purguen lo mismo y que el código de Hive no importe esos
+    módulos.
+  - El resto, limpio: Dependabot sin alertas, `npm audit` de la documentación en 0, pip-audit de los ocho locks
+    limpio. La imagen de la documentación tenía busybox r32 con dos HIGH (CVE-2026-124747, CVE-2026-38754). Su
+    `apk upgrade` ya trae la r35, así que se corrige al reconstruirla en la próxima release.
+
 ## [0.23.0] - 2026-12-09
 
 ### Añadido
@@ -1875,7 +1920,8 @@ Cierre del Gate 0 (requisitos). Primera versión con la estructura AI-DLC.
 Primera versión etiquetada. Los cambios entre esta versión y la adopción de este changelog (2026-10-12) no se
 registraron aquí; están en el historial de git.
 
-[Unreleased]: https://github.com/jeremialcala/hive/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/jeremialcala/hive/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/jeremialcala/hive/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/jeremialcala/hive/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/jeremialcala/hive/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/jeremialcala/hive/compare/v0.20.0...v0.21.0

@@ -40,6 +40,7 @@ el lado de Hive. La fuente de verdad son las reglas: si una cambia, se cambia aq
 | `HiveTokenRechazosRepetidos` | warning | 10 o más rechazos de `/oauth/token` en 10 min: alguien prueba claves o aserciones |
 | `HiveTokenFrenado` | warning | El límite de `/oauth/token` frenó a un origen o a una persona |
 | `HiveRutasDenegadas` | warning | 5 o más rutas denegadas en 10 min: un rol pide lo que no le toca |
+| `HiveClaveAnadida` | critical | Un cliente, o el operador por él, añadió una clave de firma (HIG-259). Sin clientes externos, cualquier alta es rara |
 | `HiveWebhookRechazado` | warning | Un aviso al webhook sin la firma de Meta, o una verificación con el `verifyToken` equivocado |
 | `HiveBotEnError` | critical | Meta rechazó el token de un bot, que pasa a ERR |
 | `HiveDependenciaFallando` | critical | Andvari, Bifröst o MongoDB fallan para Hive durante más de 6 min |

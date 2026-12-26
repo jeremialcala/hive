@@ -97,6 +97,22 @@ def test_a_change_leaves_who_what_on_which_resource_when_and_how_it_came_out(htt
     assert [each["action"] for each in found] == ["add_chatbot_rule", "create_chatbot"]
 
 
+def test_adding_a_key_says_which_key_it_added_as_well_as_which_did_it(http, caller):
+    """HIG-260: POST /keys has no kid in its address; the entry says which key came in, and the key that did it."""
+    new = new_signing_key()
+    refused = new_signing_key()
+
+    assert http.post("/keys", **caller.adding(new)).status_code == 200
+    assert http.post("/keys", **caller.adding(refused, now=0)).status_code == 422
+
+    found = entries(http, caller, category="keys")
+
+    assert [(each["action"], each["result"], each["resource"], each["actor"]) for each in found] == [
+        ("add_my_key", "failed", {"kid": refused["kid"]}, f"key {caller.kid}"),
+        ("add_my_key", "ok", {"kid": new["kid"]}, f"key {caller.kid}")]
+    assert [each["action"] for each in entries(http, caller, resource=new["kid"])] == ["add_my_key"]
+
+
 def test_a_person_is_written_as_the_person(http, bot, people):
     http.put(f"/chat/{bot}/persona", headers=people.admin.auth,
              json={**BOT, "name": "Ana"})
@@ -181,8 +197,9 @@ def test_the_audit_is_filtered_by_category_action_actor_resource_and_date(http, 
 
 
 @pytest.mark.parametrize("params", [{"category": "everything"}, {"result": "maybe"}, {"since": "yesterday"},
-                                    {"resource": "not-an-id"}, {"format": "xml"}],
-                         ids=["category", "result", "date", "resource", "format"])
+                                    {"resource": "not-an-id"}, {"resource": "k" * 42}, {"resource": "k" * 42 + "."},
+                                    {"format": "xml"}],
+                         ids=["category", "result", "date", "resource", "almost a kid", "a kid with a dot", "format"])
 def test_a_filter_out_of_its_values_is_refused(http, caller, params):
     assert audit(http, caller, **params).status_code == 422
 

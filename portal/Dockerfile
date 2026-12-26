@@ -5,7 +5,7 @@
 #
 # What goes into the context is said by portal/Dockerfile.dockerignore, which BuildKit uses instead of the root's.
 # The base goes by digest, like the engine's: a tag moves, and the same line would give another image another day.
-FROM python:3.12-slim@sha256:4840d514c583a4d3d8cad3940e68dee6f0f6f3635c12fcd0a3d74c21a5b93a54
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 LABEL authors="Jeremi"
 
 # The image lags behind Debian: on 2026-11-16 even its newest build still had zlib1g with two HIGH already fixed in
@@ -32,7 +32,15 @@ COPY portal/src/ ./src/
 COPY shared/ ./shared/
 
 # Without privileges, with the code read-only (root's). It writes nothing: the sessions are in Bifröst.
-RUN useradd --system --uid 10001 --no-create-home appuser
+#
+# Then what the base brings and nothing runs goes, as in the gateway's image, which says what and why (HIG-265).
+RUN useradd --system --uid 10001 --no-create-home appuser \
+ && dpkg --purge --force-remove-essential --force-remove-protected --force-depends \
+      apt libapt-pkg7.0 sqv debconf adduser init-system-helpers perl-base \
+      util-linux mount login bsdutils libmount1 libblkid1 libsmartcols1 liblastlog2-2 libuuid1 \
+      libsystemd0 libudev1 libsqlite3-0 \
+      bash libreadline8t64 readline-common libncursesw6 libtinfo6 ncurses-bin ncurses-base \
+      dpkg
 USER appuser
 
 EXPOSE 8080

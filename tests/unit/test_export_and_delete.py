@@ -748,7 +748,9 @@ def test_every_deletion_leaves_a_trace_at_the_level_production_logs_at(http, cal
     erase(http, caller, f"/bot/{people}")
     erase(http, operator, f"/clients/{caller.client_id}")
 
-    kept = [record.getMessage() for record in caplog.records if record.levelno >= logging.WARNING]
+    # The access tokens the callers get to make these requests leave their own warning (HIG-260): not a deletion.
+    kept = [record.getMessage() for record in caplog.records if record.levelno >= logging.WARNING
+            and not record.getMessage().startswith("Access token for client")]
     assert len(kept) == 3
     assert ana["uuid"] in kept[0] and people in kept[0] and str(caller.client_id) in kept[0]
     assert people in kept[1] and "'contacts': 2" in kept[1] and str(caller.client_id) in kept[1]

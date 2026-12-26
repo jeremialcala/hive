@@ -86,7 +86,10 @@ jobs:
           for base in $bases; do
             dir=$(dirname "$base"); nombre=$(basename "$base"); tmp="/tmp/$(echo "$base" | tr / _)"
             (cd "$dir" && uv pip compile --universal --python-version 3.12 --generate-hashes --quiet "$nombre.txt" -o "$tmp.lock")
-            if ! diff <(fijados "$base.lock" | cut -d= -f1) <(fijados "$tmp.lock" | cut -d= -f1) > "$tmp.nombres"; then
+            # Los nombres, sin repetir: --universal fija un paquete dos veces cuando una versión nueva cambia su
+            # requires-python (libcst 1.10.0, 2026-12-18: una línea para < 3.15 y otra para >= 3.15). Es el mismo
+            # paquete, no uno de más; la diferencia de versiones queda en el aviso de abajo.
+            if ! diff <(fijados "$base.lock" | cut -d= -f1 | uniq) <(fijados "$tmp.lock" | cut -d= -f1 | uniq) > "$tmp.nombres"; then
               echo "::error::$base.lock no fija los mismos paquetes que declara $base.txt; regenerarlo según CONTRIBUTING.md"
               cat "$tmp.nombres"
               fallo=1
@@ -111,12 +114,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: python
           queries: security-and-quality
 
-      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: /language:python
           # El SARIF también en disco, para poder decidir aquí. Sube igual a la pestaña Security, que es donde vive
@@ -200,7 +203,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: informe/trivy-${{ matrix.imagen }}.sarif
           category: trivy-${{ matrix.imagen }}

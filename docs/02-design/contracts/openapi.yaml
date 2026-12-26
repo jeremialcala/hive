@@ -975,7 +975,7 @@ info:
     url: https://www.apache.org/licenses/LICENSE-2.0.html
   summary: 'The chatbots of a Hive client: their Meta credentials, numbers, rules, intents and contacts'
   title: Hive management API
-  version: 0.23.0
+  version: 0.24.0
 openapi: 3.1.0
 paths:
   /audit:
@@ -985,12 +985,12 @@ paths:
 
         the response engine read, newest first, for 12 months. Only identifiers. Filters: `since` and `until` (UTC),
 
-        `category` (config, people, keys, sends, data, engine), `actor`, `action`, `resource` (an id) and `result`
-        (ok,
+        `category` (config, people, keys, sends, data, engine), `actor`, `action`, `resource` (an id, or the kid
+        of a
 
-        denied, failed). `format=csv` gives what matches as CSV, the newest 50,000 at most (X-Audit-Truncated says
+        key) and `result` (ok, denied, failed). `format=csv` gives what matches as CSV, the newest 50,000 at most
 
-        when there were more). For the cliente-admin; not the cliente-analista.'
+        (X-Audit-Truncated says when there were more). For the cliente-admin; not the cliente-analista.'
       operationId: get_audit_audit_get
       parameters:
       - in: query
