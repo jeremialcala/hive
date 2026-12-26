@@ -4,7 +4,7 @@
 * **Fecha:** 2026-12-26
 * **Decisores:** Jeremi Alcala
 * **Fase AI-DLC:** 06-monitoring
-* **Versión:** 1.3.0
+* **Versión:** 1.4.0
 * **Requisitos:** A09 de la [matriz OWASP](../../.ai-dlc/owasp-mapping.md); HIG-140 (Gate 5); art. 33.2 del GDPR
   ([clasificación de datos](../00-project/data-classification.md))
 
@@ -172,7 +172,8 @@ Un secreto que llega a un repositorio público se da por filtrado aunque se borr
    fallo de la casa ([2026-12-02](incidentes/2026-12-02-wan1-caida.md)):
    - `probe_success{target="www.gstatic.com:443"}` en Mimir: si falla a la vez que Hive, es la conexión de la casa;
    - `docker logs hive-tunel` en nidavellir: si se repite «Connection terminated», el camino a Hive se corta de verdad
-     ([2026-12-25](incidentes/2026-12-25-tunel-intermitente.md)).
+     ([2026-12-25](incidentes/2026-12-25-tunel-intermitente.md)). Con la réplica activa se mira también
+     `hive-tunel-replica`: Hive solo pierde el camino si fallan las dos.
 2. **¿Una dependencia?** `AndvariSellado`, `BifrostCaido` o `HiveDependenciaFallando` dicen cuál. Andvari sellado se
    abre con las claves de la bóveda de Jeremi.
 3. **¿Una release?** Si empezó con un despliegue, se vuelve a la versión anterior
