@@ -12,6 +12,10 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
   sin la VPN de la casa y con dos conexiones por cada WAN. Era el punto débil del acceso: en el atasco del 2026-12-26,
   con su único túnel caído, Zitadel falló 18 de 18 sondas, y Hive, que ya tenía réplica, 1 de 15. Va en el perfil
   `replica` y se activa a mano ([cómo](deploy/idp/README.md)).
+- **Tres alertas de los túneles en el inventario y en el runbook** (HIG-326), con las reglas de Yggdrasil. Desde que hay
+  dos réplicas, una puede quedarse sin conexiones sin que se note desde fuera: `TunelSinConexiones` y
+  `TunelInestable` avisan de que se ha perdido el relevo
+  ([inventario](docs/06-monitoring/alertas-y-tableros.md)).
 
 ### Cambiado
 - **El SLO deja de contar los fallos de la conexión de la casa** (HIG-325), con la regla de Yggdrasil. No cuenta la sonda
