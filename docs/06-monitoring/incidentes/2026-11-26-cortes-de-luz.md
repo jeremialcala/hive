@@ -53,5 +53,5 @@ Horas UTC, de Mimir y del journal de los hosts.
 |---|---|---|
 | UPS para los dos hosts y la red. Habría cubierto el primer corte, de unos 16 min, pero no el segundo, de más de 2 h | 05 | Hecho el 2026-12-05 (ADR-0014 de Yggdrasil) |
 | Encender nidavellir solo cuando vuelve la luz | 05 | HIG-263 (Wake-on-LAN, pendiente) y HIG-320 (desde la Raspberry Pi, cerrada; depende de la instalación física, HIG-312) |
-| Que el SLO no pierda el tiempo en que midgard está apagado | 06 | HIG-325 |
+| Que el SLO no pierda el tiempo en que midgard está apagado | 06 | Decidido: [se suma a mano](../slo.md#con-midgard-apagado) (HIG-325) |
 | Que el presupuesto agotado abra el registro ese mismo día | 06 | Hecho con este registro: paso 5 del escenario F del [runbook](../runbook-incidentes.md#f-hive-caído-o-degradado) (HIG-324) |
