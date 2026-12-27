@@ -4,7 +4,7 @@
 * **Fecha:** 2026-12-26
 * **Decisores:** Jeremi Alcala
 * **Fase AI-DLC:** 06-monitoring
-* **Versión:** 1.1.0
+* **Versión:** 1.2.0
 * **Requisitos:** A09 de la [matriz OWASP](../../.ai-dlc/owasp-mapping.md); HIG-140 (Gate 5)
 
 Qué avisa de Hive, por dónde llega el aviso y dónde se mira. Las reglas viven en Yggdrasil
@@ -57,6 +57,9 @@ el lado de Hive. La fuente de verdad son las reglas: si una cambia, se cambia aq
 | `ZitadelExternoCaido` | critical | Zitadel no responde desde fuera: las personas no entran |
 | `ZitadelRespaldoAtrasado`, `ZitadelRespaldoFallido`, `ZitadelRespaldoSinMetricas` | warning | El respaldo nocturno de Zitadel |
 | `ServicioDeHostCaido` | critical | Un contenedor de Hive vigilado por Thor está caído en nidavellir |
+| `TunelSinConexiones` | warning | Un túnel de Hive o de Zitadel lleva 5 min sin conexiones. Si su pareja aguanta, desde fuera no se nota, pero ya no hay relevo |
+| `TunelInestable` | warning | Algún túnel perdió 16 conexiones o más en una hora: cuatro caídas completas |
+| `TunelSinLectura` | warning | Thor no puede leer cuántas conexiones tiene un túnel |
 | `ContenedorCaido` | warning | Un contenedor murió y no ha vuelto |
 | `ThorSinMetricas` | warning | Mimir no recibe nada de nidavellir: está colgado, apagado o sin red |
 | `HostReiniciado` | warning | nidavellir arrancó hace menos de 15 min ([arranque tras un apagón](../05-deployment/arranque-tras-apagon.md)) |

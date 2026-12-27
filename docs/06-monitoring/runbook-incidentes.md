@@ -4,7 +4,7 @@
 * **Fecha:** 2026-12-26
 * **Decisores:** Jeremi Alcala
 * **Fase AI-DLC:** 06-monitoring
-* **Versión:** 1.6.0
+* **Versión:** 1.7.0
 * **Requisitos:** A09 de la [matriz OWASP](../../.ai-dlc/owasp-mapping.md); HIG-140 (Gate 5); art. 33.2 del GDPR
   ([clasificación de datos](../00-project/data-classification.md))
 
@@ -42,7 +42,7 @@ secreto en un PR que gitleaks detecta) o por una revisión que encuentra algo ra
 | `HiveClaveAnadida` | [A](#a-la-clave-de-firma-de-un-cliente-robada), si ni el cliente ni el operador la reconocen. La línea «Signing key … added to client …» de Loki dice cuál; la auditoría del cliente, qué clave la añadió |
 | `HiveWebhookRechazado` | [B](#b-el-token-de-meta-de-un-bot-filtrado), si alguien conoce la URL y el `verifyToken` de un bot |
 | `HiveBotEnError` | [B](#b-el-token-de-meta-de-un-bot-filtrado): Meta anuló el token, quizá porque se filtró |
-| `HiveSLOQuemaRapida`, `HiveDependenciaFallando`, `BifrostCaido`, `AndvariSellado`, `ServicioDeHostCaido` | [F](#f-hive-caído-o-degradado) |
+| `HiveSLOQuemaRapida`, `HiveDependenciaFallando`, `BifrostCaido`, `AndvariSellado`, `ServicioDeHostCaido`, `TunelSinConexiones`, `TunelInestable` | [F](#f-hive-caído-o-degradado) |
 
 ## 2. Clasificar y abrir el registro
 
@@ -176,7 +176,9 @@ Un secreto que llega a un repositorio público se da por filtrado aunque se borr
    - `docker logs hive-tunel` en nidavellir: si se repite «Connection terminated», el camino a Hive se corta de verdad
      ([2026-12-25](incidentes/2026-12-25-tunel-intermitente.md)). Con la réplica activa se mira también
      `hive-tunel-replica`: Hive solo pierde el camino si fallan las dos. Si lo que no responde es Zitadel
-     (`ZitadelExternoCaido`), son `hive-idp-tunel` y `hive-idp-tunel-replica`.
+     (`ZitadelExternoCaido`), son `hive-idp-tunel` y `hive-idp-tunel-replica`. En Mimir,
+     `yggdrasil_tunel_conexiones` dice cuántas tiene cada uno (cuatro si está entero) y
+     `yggdrasil_tunel_cortes_1h`, las que perdió en la última hora.
 2. **¿Una dependencia?** `AndvariSellado`, `BifrostCaido` o `HiveDependenciaFallando` dicen cuál. Andvari sellado se
    abre con las claves de la bóveda de Jeremi.
 3. **¿Una release?** Si empezó con un despliegue, se vuelve a la versión anterior
