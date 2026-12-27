@@ -13,6 +13,12 @@ y este proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/
   con su único túnel caído, Zitadel falló 18 de 18 sondas, y Hive, que ya tenía réplica, 1 de 15. Va en el perfil
   `replica` y se activa a mano ([cómo](deploy/idp/README.md)).
 
+### Cambiado
+- **El SLO deja de contar los fallos de la conexión de la casa** (HIG-325), con la regla de Yggdrasil. No cuenta la sonda
+  que no llega a conectar mientras falla otra conexión de la casa: el 2026-12-02 pasa de 717 fallos a 6, y el
+  2026-12-25, con el túnel cortándose, sigue en 208. El tiempo con midgard apagado se suma a mano desde el registro del
+  incidente ([criterio](docs/06-monitoring/slo.md)).
+
 ## [0.25.0] - 2026-12-26
 
 ### Añadido

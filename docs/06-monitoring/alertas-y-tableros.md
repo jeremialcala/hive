@@ -1,10 +1,10 @@
 # Alertas y tableros de Hive
 
 * **Estado:** review
-* **Fecha:** 2026-11-20
+* **Fecha:** 2026-12-26
 * **Decisores:** Jeremi Alcala
 * **Fase AI-DLC:** 06-monitoring
-* **Versión:** 1.0.0
+* **Versión:** 1.1.0
 * **Requisitos:** A09 de la [matriz OWASP](../../.ai-dlc/owasp-mapping.md); HIG-140 (Gate 5)
 
 Qué avisa de Hive, por dónde llega el aviso y dónde se mira. Las reglas viven en Yggdrasil
@@ -32,6 +32,7 @@ el lado de Hive. La fuente de verdad son las reglas: si una cambia, se cambia aq
 | `HiveSLOPresupuestoAgotado` | warning | Por debajo del 99,5 % en 30 días: aplica la política del presupuesto |
 | `HiveLatenciaFueraDeSLO` | warning | Menos del 99 % de respuestas en menos de 1 s |
 | `HiveSLOSinSondas` | warning | No llegan las sondas: el SLO no se está midiendo |
+| `HiveSLOSondaCiega` | warning | Más de la mitad de las sondas de una hora no salieron de la casa: una caída de Hive no se vería |
 
 **Seguridad** (`hive-alertas.yml`, grupo `hive-seguridad`; ver [eventos de seguridad](eventos-de-seguridad.md)):
 
